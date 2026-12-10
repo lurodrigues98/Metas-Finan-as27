@@ -1,0 +1,1225 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Minhas Finanças">
+<title>Minhas Finanças</title>
+<meta name="claude:search" content="Aplicativo de controle financeiro pessoal mensal. Cadastre renda, contas fixas, orçamento por categoria e gastos variáveis, defina uma meta de economia mensal, marque quando guardar e acompanhe uma meta de 12 meses. Visual simples em roxo, similar a um planner de orçamento.">
+<style>
+  :root{color-scheme:light}
+  *{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  body{margin:0;padding-top:env(safe-area-inset-top,0px);background:#f1f5f9;color:#1e293b;padding-bottom:40px}
+  header{background:#4f46e5;color:#fff;padding:18px 16px;text-align:center;box-shadow:0 2px 8px rgba(79,70,229,.25)}
+  header h1{margin:0;font-size:1.3rem}
+  header p{margin:4px 0 0;font-size:.82rem;opacity:.9}
+  main{max-width:720px;margin:auto;padding:12px}
+  .card{background:#fff;border-radius:14px;padding:16px;margin-bottom:12px;box-shadow:0 1px 4px rgba(15,23,42,.06)}
+  h2{font-size:1.05rem;margin:0 0 12px;display:flex;justify-content:space-between;align-items:center}
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .stat{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px}
+  .stat small{display:block;font-size:.75rem;color:#64748b;margin-bottom:3px}
+  .stat strong{font-size:1.02rem}
+  .pos{color:#16a34a}
+  .neg{color:#dc2626}
+  .neu{color:#4f46e5}
+  label{display:block;font-size:.8rem;color:#475569;margin-bottom:4px;font-weight:600}
+  input,select,button{padding:10px;border-radius:9px;border:1px solid #cbd5e1;font-size:.95rem;width:100%}
+  button{background:#4f46e5;color:#fff;border:none;font-weight:600;cursor:pointer;transition:.15s}
+  button:active{opacity:.85}
+  button.sec{background:#e2e8f0;color:#1e293b}
+  button.danger{background:#fee2e2;color:#b91c1c;padding:6px 10px;width:auto;font-size:.8rem}
+  button.ok{background:#16a34a}
+  .row{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+  .item{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid #f1f5f9;font-size:.92rem}
+  .item:last-child{border-bottom:none}
+  .bar-wrap{margin-bottom:10px}
+  .bar-head{display:flex;justify-content:space-between;font-size:.84rem;margin-bottom:4px}
+  .bar{height:10px;background:#e2e8f0;border-radius:6px;overflow:hidden}
+  .bar > div{height:100%;background:#4f46e5;border-radius:6px;transition:width .25s}
+  .bar > div.over{background:#dc2626}
+  .tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+  .tab{flex:1 1 45%;padding:9px;background:#e2e8f0;color:#334155;border-radius:9px;font-size:.85rem}
+  .tab.active{background:#4f46e5;color:#fff}
+  .hidden{display:none}
+  .chip{padding:7px 12px;border-radius:999px;font-size:.84rem;font-weight:600;border:2px solid var(--c);color:var(--c);background:#fff;cursor:pointer;user-select:none}
+  .chip.on{background:var(--c);color:#fff}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:middle}
+  .mini{display:inline-block;width:6px;height:6px;border-radius:50%;border:1px solid #fff;box-sizing:border-box}
+  .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+  .cal-h{text-align:center;font-size:.72rem;color:#64748b;font-weight:700;padding-bottom:2px}
+  .cal-d{min-height:46px;border-radius:9px;background:#f1f5f9;padding:3px 4px;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;font-size:.7rem;color:#475569;box-sizing:border-box}
+  .cal-d b{font-size:.68rem;text-align:right}
+  .leg{display:flex;gap:4px;align-items:center;font-size:.72rem;color:#64748b;margin-top:8px}
+  .leg i{display:inline-block;width:14px;height:14px;border-radius:4px}
+  #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#1e293b;color:#fff;padding:10px 16px;border-radius:10px;font-size:.88rem;max-width:90%;z-index:50;display:none;text-align:center}
+  textarea{width:100%;min-height:95px;padding:10px;border-radius:9px;border:1px solid #cbd5e1;font-family:monospace;font-size:.8rem}
+</style>
+</head>
+<body>
+<header>
+  <h1>Minhas Finanças</h1>
+  <p>Controle mensal, metas e reserva</p>
+</header>
+
+<main>
+  <div class="card">
+    <div class="row" style="margin-bottom:12px">
+      <div style="flex:1">
+        <label for="mesSelect">Mês selecionado</label>
+        <select id="mesSelect"></select>
+      </div>
+      <div style="width:120px;padding-top:20px">
+        <button class="sec" onclick="novoMes()">+ Mês</button>
+      </div>
+    </div>
+
+    <div class="grid" style="margin-bottom:10px">
+      <div class="stat">
+        <small>Saldo Inicial Base</small>
+        <strong id="lblSaldoBase">R$ 0,00</strong>
+      </div>
+      <div class="stat">
+        <small>Reserva Atual</small>
+        <strong class="neu" id="lblReserva">R$ 0,00</strong>
+      </div>
+      <div class="stat">
+        <small>Fluxo do Mês</small>
+        <strong id="lblFluxoMes">R$ 0,00</strong>
+      </div>
+      <div class="stat">
+        <small>Saldo Acumulado</small>
+        <strong id="lblSaldoAcum">R$ 0,00</strong>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div class="stat">
+        <small>Renda</small>
+        <strong class="pos" id="lblRenda">R$ 0,00</strong>
+      </div>
+      <div class="stat">
+        <small>Fixos + Orç/Gastos</small>
+        <strong id="lblSaidas">R$ 0,00</strong>
+      </div>
+      <div class="stat">
+        <small>Meta do Mês</small>
+        <strong class="neu" id="lblMeta">R$ 0,00</strong>
+      </div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" id="btnTabResumo" onclick="setTab('resumo')">Resumo & Gastos</button>
+    <button class="tab" id="btnTabFixos" onclick="setTab('fixos')">Fixos & Orçamento</button>
+    <button class="tab" id="btnTabGuardado" onclick="setTab('guardado')">Guardado & Meta 12m</button>
+    <button class="tab" id="btnTabBackup" onclick="setTab('backup')">Backup & Ajustes</button>
+  </div>
+
+  <div id="tabResumo">
+    <div class="card">
+      <h2>Lançar gasto variável</h2>
+      <div class="row">
+        <input type="text" id="gastoDesc" placeholder="Descrição (ex: Mercado)">
+        <input type="number" step="0.01" id="gastoValor" placeholder="Valor (R$)" style="max-width:130px">
+      </div>
+      <div class="row">
+        <div style="flex:1">
+          <label for="gastoData">Data do gasto</label>
+          <input type="date" id="gastoData" onchange="atualizarCredito()">
+        </div>
+      </div>
+      <div class="row">
+        <select id="gastoForma" onchange="atualizarCredito()">
+          <option value="pix">Pix</option>
+          <option value="credito">Cartão de crédito</option>
+          <option value="debito">Cartão de débito</option>
+        </select>
+      </div>
+      <div class="row hidden" id="boxCartao">
+        <select id="gastoCartao" onchange="onCartaoChange()"></select>
+        <input type="text" id="gastoCartaoOutro" placeholder="Nome do cartão" class="hidden" oninput="atualizarCredito()">
+      </div>
+      <div class="row hidden" id="boxCredito">
+        <select id="gastoTipo" onchange="atualizarCredito()">
+          <option value="avista">À vista (1x)</option>
+          <option value="parcelado">Parcelado</option>
+        </select>
+        <input type="number" id="gastoParcelas" min="2" max="48" step="1" value="2" placeholder="Nº de parcelas" class="hidden" style="max-width:150px" oninput="atualizarCredito()">
+      </div>
+      <div class="row hidden" id="boxVira">
+        <div style="flex:1">
+          <label for="cartaoVira">Dia que o cartão vira</label>
+          <input type="number" id="cartaoVira" min="1" max="31" step="1" placeholder="Ex: 5" oninput="salvarVira()">
+        </div>
+        <div style="flex:1">
+          <label for="cartaoVenc">Dia do vencimento</label>
+          <input type="number" id="cartaoVenc" min="1" max="31" step="1" placeholder="Ex: 12" oninput="salvarVira()">
+        </div>
+      </div>
+      <p id="infoParcela" class="hidden" style="font-size:.84rem;color:#475569;margin:0 0 8px"></p>
+      
+      <label>Categoria</label>
+      <div id="gastoCatChips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px"></div>
+      <input type="hidden" id="gastoCat" value="mercado">
+      <div class="row">
+        <button onclick="addGasto()">Adicionar gasto</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Calendário de gastos <span id="calTotal" style="font-size:.85rem;color:#64748b;font-weight:600"></span></h2>
+      <div class="cal" id="calHead"></div>
+      <div class="cal" id="calGrid" style="margin-top:4px"></div>
+      <div class="leg"><span>menos</span><i style="background:#fde68a"></i><i style="background:#fdba74"></i><i style="background:#fb923c"></i><i style="background:#ef4444"></i><span>mais</span></div>
+      <p id="calForma" style="font-size:.84rem;color:#475569;margin:10px 0 0"></p>
+      <div id="calDia" style="margin-top:12px"></div>
+    </div>
+
+    <div class="card">
+      <h2>Gasto acumulado do mês</h2>
+      <p id="acumResumo" style="font-size:.88rem;color:#475569;margin:-4px 0 10px"></p>
+      <div style="overflow-x:auto" id="acumTabela"></div>
+    </div>
+
+    <div class="card">
+      <h2>Orçamento por categoria</h2>
+      <div id="orcBars"></div>
+    </div>
+
+    <div class="card">
+      <h2>Gastos lançados no mês</h2>
+      <div id="listaGastos"></div>
+    </div>
+  </div>
+
+  <div id="tabFixos" class="hidden">
+    <div class="card">
+      <h2>Renda e Meta do mês</h2>
+      <div class="grid">
+        <div>
+          <label>Renda do mês (R$)</label>
+          <input type="number" step="0.01" id="inpRenda" onchange="salvarRendaMeta()">
+        </div>
+        <div>
+          <label>Meta a guardar (R$)</label>
+          <input type="number" step="0.01" id="inpMeta" onchange="salvarRendaMeta()">
+        </div>
+      </div>
+      <div id="resumoMes" style="margin-top:14px;font-size:.9rem"></div>
+      <button id="btnSug" class="sec hidden" style="margin-top:8px" onclick="usarSugestao()"></button>
+      <button id="btnMetaOk" class="sec" style="margin-top:10px" onclick="toggleMetaOk(mesAtual)">Consegui guardar a meta deste mês</button>
+    </div>
+
+    <div class="card">
+      <h2>Orçamento planejado (R$)</h2>
+      <div class="grid" id="orcInputs"></div>
+    </div>
+
+    <div class="card">
+      <h2>Contas fixas (<span id="totalFixosLbl">R$ 0,00</span>)</h2>
+      <p id="resumoPagos" style="font-size:.84rem;color:#475569;margin:-4px 0 10px"></p>
+      <div class="row">
+        <input type="text" id="fixoNome" placeholder="Nome da conta">
+        <input type="number" step="0.01" id="fixoValor" placeholder="Valor (R$)" style="max-width:130px">
+      </div>
+      <div class="row">
+        <select id="fixoTipo" onchange="onFixoTipo()"></select>
+        <select id="fixoCartao" class="hidden"></select>
+      </div>
+      <div class="row">
+        <select id="fixoRepete" onchange="onFixoRepete()">
+          <option value="uma">Cobrar só neste mês</option>
+          <option value="ate">Repetir todo mês até…</option>
+        </select>
+        <input type="month" id="fixoAte" class="hidden">
+      </div>
+      <div class="row">
+        <button onclick="addFixo()">+ Adicionar conta fixa</button>
+      </div>
+      <div id="listaFixos"></div>
+    </div>
+  </div>
+
+  <div id="tabGuardado" class="hidden">
+    <div class="card">
+      <h2>Quanto tenho guardado</h2>
+      <div style="font-size:1.7rem;font-weight:700;color:#16a34a" id="lblGuardadoTotal">R$ 0,00</div>
+      <p style="font-size:.84rem;color:#475569;margin:4px 0 0">Soma da reserva inicial com as metas mensais marcadas como guardadas.</p>
+    </div>
+
+    <div class="card">
+      <h2>Meta de 12 meses</h2>
+      <div class="grid">
+        <div>
+          <label>Quanto quero juntar (R$)</label>
+          <input type="number" step="0.01" id="plano12" onchange="salvarPlano()">
+        </div>
+        <div>
+          <label>Mês de início (AAAA-MM)</label>
+          <input type="month" id="planoInicio" onchange="salvarPlano()">
+        </div>
+      </div>
+      <div style="margin-top:14px">
+        <div class="bar-head"><span id="lblPlanoTxt">Defina sua meta acima</span><span id="lblPlanoPct"></span></div>
+        <div class="bar"><div id="barPlano" style="width:0%"></div></div>
+        <p style="font-size:.84rem;color:#475569;margin:8px 0 0" id="lblPlanoInfo"></p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Mês a mês</h2>
+      <p style="font-size:.84rem;color:#475569;margin:-4px 0 10px">Toque em "OK" quando conseguir guardar a meta daquele mês.</p>
+      <div id="listaPlano"></div>
+    </div>
+  </div>
+
+  <div id="tabBackup" class="hidden">
+    <div class="card">
+      <h2>Saldo inicial e Reserva</h2>
+      <div class="grid" style="margin-bottom:10px">
+        <div>
+          <label>Saldo inicial base (R$)</label>
+          <input type="number" step="0.01" id="inpSaldoBase" onchange="salvarBase()">
+        </div>
+        <div>
+          <label>Reserva acumulada (R$)</label>
+          <input type="number" step="0.01" id="inpReservaBase" onchange="salvarBase()">
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Exportar / Importar Backup</h2>
+      <p style="font-size:.84rem;color:#475569;margin-top:0">Guarde o código JSON abaixo de vez em quando para manter uma cópia de segurança dos seus dados.</p>
+      <div class="row">
+        <button onclick="exportarDados()">Exportar JSON</button>
+        <button class="sec" onclick="importarDados()">Importar JSON</button>
+      </div>
+      <textarea id="backupArea" placeholder="Cole aqui um backup JSON para importar ou clique em Exportar..."></textarea>
+      <div style="margin-top:10px">
+        <button class="danger" onclick="resetarPadrao()">Apagar tudo e recomeçar</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div id="toast"></div>
+
+<script>
+const STORAGE_KEY = "minhas_financas_modelo_v1";
+
+const CATS = {
+  mercado: "Alimentação / Mercado",
+  alimfora: "Alimentação fora",
+  compras: "Compras pessoais",
+  farmacia: "Farmácia",
+  gasolina: "Gasolina",
+  ifood: "iFood",
+  lazer: "Lazer",
+  outros: "Outros",
+  saude: "Saúde / Cuidados",
+  transporte: "Transporte / Uber / 99",
+  assinaturas: "Assinaturas",
+  carro: "Carro / Estac. / Pedágio / Lava Jato"
+};
+const CORES = {
+  mercado: "#16a34a",
+  alimfora: "#f97316",
+  compras: "#ec4899",
+  farmacia: "#0891b2",
+  gasolina: "#ca8a04",
+  ifood: "#dc2626",
+  lazer: "#7c3aed",
+  outros: "#64748b",
+  saude: "#2563eb",
+  transporte: "#65a30d",
+  assinaturas: "#c026d3",
+  carro: "#0f766e"
+};
+const TIPOS_FIXO = ["Telefone", "Aluguel", "Carro", "Empresário", "Cartão de crédito", "Empréstimos", "Seguro", "Compras online"];
+const CARTOES = {
+  "Nubank": "#820ad1",
+  "Neon": "#0891b2",
+  "Santander": "#ec0000",
+  "Bradesco": "#be123c",
+  "Caixa": "#1e5aa8",
+  "Mercado Pago": "#00a8e8",
+  "Inter": "#ff7a00",
+  "C6": "#1f2937",
+  "Banco do Brasil": "#a16207"
+};
+function nomeCat(k) { return CATS[k] || k; }
+function corCat(k) { return CORES[k] || "#64748b"; }
+function dotCat(k) { return `<span class="dot" style="background:${corCat(k)}"></span>`; }
+let diaSel = "";
+
+function mesCorrente() {
+  const d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+}
+
+function dadosIniciais() {
+  return {
+    saldo: 0,
+    reserva: 0,
+    resHist: [],
+    cartoes: {},
+    plano: { meta12: 0, inicio: mesCorrente() },
+    meses: {
+      [mesCorrente()]: {
+        renda: 0,
+        fixos: [],
+        orc: Object.fromEntries(Object.keys(CATS).map(k => [k, 0])),
+        gastos: [],
+        meta: 0
+      }
+    }
+  };
+}
+
+let db = carregarDados();
+let mesAtual = mesCorrente();
+
+function carregarDados() {
+  try {
+    const salvo = localStorage.getItem(STORAGE_KEY);
+    if (salvo) return JSON.parse(salvo);
+  } catch (e) {}
+  return dadosIniciais();
+}
+
+function salvarDados() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch (e) {}
+}
+
+function esc(t) {
+  return String(t).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+function hojeISO() {
+  const d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+
+function fmtData(iso) {
+  if (!iso) return "";
+  const [a, m, d] = iso.split("-");
+  return d + "/" + m + "/" + a;
+}
+
+function nomeForma(f) {
+  return { pix: "Pix", credito: "Crédito", debito: "Débito" }[f] || f;
+}
+
+function brl(v) {
+  return Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+
+function setTab(tab) {
+  ["resumo", "fixos", "guardado", "backup"].forEach(t => {
+    document.getElementById("tab" + t.charAt(0).toUpperCase() + t.slice(1)).classList.toggle("hidden", t !== tab);
+    document.getElementById("btnTab" + t.charAt(0).toUpperCase() + t.slice(1)).classList.toggle("active", t === tab);
+  });
+}
+
+function popularMeses() {
+  const sel = document.getElementById("mesSelect");
+  const chaves = Object.keys(db.meses).sort();
+  if (!chaves.includes(mesAtual)) mesAtual = chaves[0];
+  sel.innerHTML = chaves.map(m => `<option value="${m}" ${m === mesAtual ? "selected" : ""}>${m}</option>`).join("");
+  sel.onchange = () => {
+    mesAtual = sel.value;
+    render();
+  };
+}
+
+function calcularAcumuladoAte(alvo) {
+  const chaves = Object.keys(db.meses).sort();
+  let saldo = Number(db.saldo || 0);
+  for (const m of chaves) {
+    const info = db.meses[m];
+    const fixos = (info.fixos || []).reduce((s, x) => s + Number(x.valor || 0), 0);
+    const orcTotal = Object.values(info.orc || {}).reduce((s, x) => s + Number(x || 0), 0);
+    const gastosTotal = (info.gastos || []).filter(x => !x.noFixo).reduce((s, x) => s + Number(x.valor || 0), 0);
+    const custoVariavel = gastosTotal > 0 ? Math.max(orcTotal, gastosTotal) : orcTotal;
+    const fluxo = Number(info.renda || 0) - (fixos + custoVariavel + Number(info.meta || 0));
+    saldo += fluxo;
+    if (m === alvo) return { fluxo, saldo, fixos, orcTotal, gastosTotal, custoVariavel };
+  }
+  return { fluxo: 0, saldo, fixos: 0, orcTotal: 0, gastosTotal: 0, custoVariavel: 0 };
+}
+
+function render() {
+  popularMeses();
+  const info = db.meses[mesAtual];
+  const calc = calcularAcumuladoAte(mesAtual);
+
+  document.getElementById("lblSaldoBase").textContent = brl(db.saldo);
+  document.getElementById("lblReserva").textContent = brl(db.reserva);
+  document.getElementById("lblRenda").textContent = brl(info.renda);
+  document.getElementById("lblSaidas").textContent = brl(calc.fixos + calc.custoVariavel);
+  document.getElementById("lblMeta").textContent = brl(info.meta);
+
+  const elFluxo = document.getElementById("lblFluxoMes");
+  elFluxo.textContent = brl(calc.fluxo);
+  elFluxo.className = calc.fluxo >= 0 ? "pos" : "neg";
+
+  const elAcum = document.getElementById("lblSaldoAcum");
+  elAcum.textContent = brl(calc.saldo);
+  elAcum.className = calc.saldo >= 0 ? "pos" : "neg";
+
+  document.getElementById("inpRenda").value = info.renda;
+  document.getElementById("inpMeta").value = info.meta;
+  renderGuardado();
+  renderResumoMes(info);
+  renderCalendario(info);
+  renderAcumulado();
+  atualizarCredito();
+  document.getElementById("inpSaldoBase").value = db.saldo;
+  document.getElementById("inpReservaBase").value = db.reserva;
+
+  Object.keys(CATS).forEach(cat => {
+    document.getElementById("orc_" + cat).value = (info.orc && info.orc[cat]) || 0;
+  });
+
+  // Barras de orçamento
+  const cats = CATS;
+  let barsHtml = "";
+  Object.entries(cats).forEach(([k, nome]) => {
+    const limite = Number((info.orc && info.orc[k]) || 0);
+    const gastoCat = (info.gastos || []).filter(g => g.cat === k).reduce((s, x) => s + Number(x.valor || 0), 0);
+    const pct = limite > 0 ? Math.min(100, (gastoCat / limite) * 100) : (gastoCat > 0 ? 100 : 0);
+    const over = gastoCat > limite && limite > 0;
+    barsHtml += `
+      <div class="bar-wrap">
+        <div class="bar-head"><span>${dotCat(k)}${nome}</span><span>${brl(gastoCat)} / ${brl(limite)}</span></div>
+        <div class="bar"><div class="${over ? "over" : ""}" style="width:${pct}%;${over ? "" : "background:" + corCat(k)}"></div></div>
+      </div>`;
+  });
+  document.getElementById("orcBars").innerHTML = barsHtml;
+
+  // Lista de gastos
+  const gastos = info.gastos || [];
+  document.getElementById("listaGastos").innerHTML = gastos.length
+    ? gastos.map((g, i) => `
+      <div class="item">
+        <div>${dotCat(g.cat)}<strong>${esc(g.desc)}</strong> <small style="color:#64748b">(${nomeCat(g.cat)}${g.forma ? " · " + nomeForma(g.forma) + (g.cartao ? " " + esc(g.cartao) : "") : ""}${g.data ? " · " + fmtData(g.data) : ""}${g.valorTotal ? " · total " + brl(g.valorTotal) : ""})</small></div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <span>${brl(g.valor)}</span>
+          <button class="danger" onclick="remGasto(${i})">X</button>
+        </div>
+      </div>`).join("")
+    : '<p style="color:#64748b;font-size:.88rem;margin:0">Nenhum gasto variável lançado neste mês.</p>';
+
+  // Lista de fixos
+  document.getElementById("totalFixosLbl").textContent = brl(calc.fixos);
+  const totalPago = (info.fixos || []).filter(f => f.pago).reduce((s, x) => s + Number(x.valor || 0), 0);
+  const porForma = { pix: 0, boleto: 0, credito: 0 };
+  (info.fixos || []).forEach(f => { if (f.pago && porForma[f.formaPag] !== undefined) porForma[f.formaPag] += Number(f.valor || 0); });
+  const det = Object.entries(porForma).filter(([, v]) => v > 0).map(([k, v]) => FORMAS_PAG[k] + " " + brl(v)).join(" · ");
+  document.getElementById("resumoPagos").textContent = "Pago: " + brl(totalPago) + (det ? " (" + det + ")" : "") + " · Falta pagar: " + brl(calc.fixos - totalPago);
+  document.getElementById("listaFixos").innerHTML = htmlFixos(info);
+}
+
+function htmlItemFixo(f, i) {
+  const removing = removendoIdx === i && removendoMes === mesAtual;
+  const rec = f.recGrupo ? ` <small style="color:#64748b">· repete até ${fmtMes(f.ate)}</small>` : "";
+  const picking = pagandoIdx === i && pagandoMes === mesAtual && !f.pago;
+  const venc = f.venc ? ` <small style="color:#64748b">· vence dia ${f.venc}</small>` : "";
+  const selo = f.cartao ? ` <small style="background:${corCartao(f.cartao)};color:#fff;padding:1px 7px;border-radius:999px;font-weight:700">${esc(f.cartao)}</small>` : "";
+  return `
+    <div class="item">
+      <span style="${f.pago ? "text-decoration:line-through;color:#94a3b8" : ""}">${esc(f.nome)}${selo}${venc}${rec}</span>
+      <div style="display:flex;gap:8px;align-items:center">
+        <strong>${brl(f.valor)}</strong>
+        <button class="${f.pago ? "ok" : "sec"}" style="width:auto;padding:6px 10px;font-size:.8rem" onclick="togglePago(${i})">${f.pago ? "✓ Pago" + (f.formaPag ? " · " + FORMAS_PAG[f.formaPag] : "") : (picking ? "Cancelar" : "Não pago")}</button>
+        <button class="danger" onclick="remFixo(${i})">X</button>
+      </div>
+    </div>${picking ? `
+    <div style="display:flex;gap:6px;align-items:center;padding:8px 0;flex-wrap:wrap">
+      <small style="color:#475569;width:100%">Como foi pago?</small>
+      ${Object.entries(FORMAS_PAG).map(([k, n]) => `<button style="flex:1;width:auto;padding:8px" onclick="confirmarPagamento(${i}, '${k}')">${n}</button>`).join("")}
+    </div>` : ""}${removing ? `
+    <div style="display:flex;gap:6px;align-items:center;padding:8px 0;flex-wrap:wrap">
+      <small style="color:#475569;width:100%">Remover esta conta que se repete:</small>
+      <button class="danger" style="flex:1;width:auto;padding:8px" onclick="removerRepetida(${i}, 'este')">Só deste mês</button>
+      <button class="danger" style="flex:1;width:auto;padding:8px" onclick="removerRepetida(${i}, 'proximos')">Deste mês em diante</button>
+    </div>` : ""}`;
+}
+
+function tipoDoFixo(f) {
+  return f.tipo || (f.cartao ? "Cartão de crédito" : "Outras contas");
+}
+
+function htmlFixos(info) {
+  const fixos = info.fixos || [];
+  if (!fixos.length) return '<p style="color:#64748b;font-size:.88rem;margin:0">Nenhuma conta fixa cadastrada. Adicione acima.</p>';
+  const grupos = {};
+  fixos.forEach((f, i) => { (grupos[tipoDoFixo(f)] = grupos[tipoDoFixo(f)] || []).push(i); });
+  const ordem = [...TIPOS_FIXO, "Outras contas"].filter(t => grupos[t]);
+  return ordem.map(t => {
+    const idxs = grupos[t];
+    const tot = idxs.reduce((s, i) => s + Number(fixos[i].valor || 0), 0);
+    return `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin:14px 0 4px;padding-bottom:4px;border-bottom:2px solid #e2e8f0;font-weight:800;color:#334155">
+        <span>${t}</span><span>${brl(tot)}</span>
+      </div>
+      ${idxs.map(i => htmlItemFixo(fixos[i], i)).join("")}`;
+  }).join("");
+}
+
+function lerVira() {
+  const v = parseInt(document.getElementById("cartaoVira").value);
+  return v >= 1 && v <= 31 ? v : 0;
+}
+
+function lerVenc() {
+  const v = parseInt(document.getElementById("cartaoVenc").value);
+  return v >= 1 && v <= 31 ? v : 0;
+}
+
+function cartaoEscolhido() {
+  const v = document.getElementById("gastoCartao").value;
+  if (v === "__outro__") return document.getElementById("gastoCartaoOutro").value.trim();
+  return v;
+}
+
+function corCartao(n) { return CARTOES[n] || "#475569"; }
+
+function carregarCartao() {
+  const n = cartaoEscolhido();
+  const c = (db.cartoes && db.cartoes[n]) || {};
+  document.getElementById("cartaoVira").value = c.vira || "";
+  document.getElementById("cartaoVenc").value = c.venc || "";
+}
+
+function onCartaoChange() {
+  const outro = document.getElementById("gastoCartao").value === "__outro__";
+  document.getElementById("gastoCartaoOutro").classList.toggle("hidden", !outro);
+  carregarCartao();
+  atualizarCredito();
+}
+
+function salvarVira() {
+  const n = cartaoEscolhido();
+  if (n) {
+    db.cartoes = db.cartoes || {};
+    db.cartoes[n] = { vira: lerVira(), venc: lerVenc() };
+    salvarDados();
+  }
+  atualizarCredito();
+}
+
+function montarCartoes() {
+  document.getElementById("gastoCartao").innerHTML =
+    '<option value="">Selecione o cartão</option>' +
+    Object.keys(CARTOES).map(n => `<option value="${n}">${n}</option>`).join("") +
+    '<option value="__outro__">Outro (digitar)</option>';
+  document.getElementById("fixoTipo").innerHTML =
+    '<option value="">Tipo da conta</option>' +
+    TIPOS_FIXO.map(t => `<option value="${t}">${t}</option>`).join("");
+  document.getElementById("fixoCartao").innerHTML =
+    '<option value="">Selecione o banco</option>' +
+    Object.keys(CARTOES).map(n => `<option value="${n}">${n}</option>`).join("");
+}
+
+function offsetFatura(data, vira) {
+  return vira > 0 && Number((data || "").slice(8, 10)) >= vira ? 1 : 0;
+}
+
+function fmtMes(chave) {
+  const [a, m] = chave.split("-");
+  return m + "/" + a;
+}
+
+function somaMes(chave, n) {
+  const [a, m] = chave.split("-").map(Number);
+  const d = new Date(a, m - 1 + n, 1);
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+}
+
+function faturaDe(data, vira, venc) {
+  const off = offsetFatura(data, vira);
+  const fecha = somaMes(mesAtual, off);
+  const extra = vira > 0 && venc > 0 && venc <= vira ? 1 : 0;
+  return { mes: somaMes(fecha, extra), off };
+}
+
+function atualizarCredito() {
+  const forma = document.getElementById("gastoForma").value;
+  const cred = forma === "credito";
+  document.getElementById("boxCartao").classList.toggle("hidden", !(cred || forma === "debito"));
+  document.getElementById("boxCredito").classList.toggle("hidden", !cred);
+  const parc = cred && document.getElementById("gastoTipo").value === "parcelado";
+  document.getElementById("gastoParcelas").classList.toggle("hidden", !parc);
+  document.getElementById("boxVira").classList.toggle("hidden", !cred);
+  const info = document.getElementById("infoParcela");
+  info.classList.toggle("hidden", !cred);
+  if (cred) {
+    const n = parc ? Math.max(2, Math.min(48, Math.round(parseFloat(document.getElementById("gastoParcelas").value) || 2))) : 1;
+    const vira = lerVira();
+    const venc = lerVenc();
+    const data = document.getElementById("gastoData").value || hojeISO();
+    const f = faturaDe(data, vira, venc);
+    let t = vira ? "" : "Informe o dia que o cartão vira para calcular a fatura certa. ";
+    t += "Fatura de " + fmtMes(f.mes) + (venc ? " (vence dia " + venc + ")" : "") + (f.off ? " · compra depois da virada" : "");
+    if (n > 1) t += " · última parcela em " + fmtMes(somaMes(f.mes, n - 1));
+    info.textContent = t + ".";
+  }
+}
+
+function garantirMes(chave, base) {
+  if (!db.meses[chave]) {
+    db.meses[chave] = {
+      renda: base.renda,
+      fixos: base.fixos.filter(f => !f.parcela && !f.recGrupo && !f.unico).map(f => { const c = { ...f, pago: false }; delete c.formaPag; return c; }),
+      orc: JSON.parse(JSON.stringify(base.orc)),
+      gastos: [],
+      meta: base.meta
+    };
+  }
+  return db.meses[chave];
+}
+
+function addGasto() {
+  const desc = document.getElementById("gastoDesc").value.trim();
+  const valor = parseFloat(document.getElementById("gastoValor").value);
+  const cat = document.getElementById("gastoCat").value;
+  if (!desc || isNaN(valor) || valor <= 0) { aviso("Preencha a descrição e o valor."); return; }
+  const forma = document.getElementById("gastoForma").value;
+  const data = document.getElementById("gastoData").value || hojeISO();
+  const cred = forma === "credito";
+  const cartao = (cred || forma === "debito") ? cartaoEscolhido() : "";
+  if (cred && !cartao) { aviso("Escolha o cartão de crédito."); return; }
+
+  if (!cred) {
+    const g = { desc, valor, cat, forma, data };
+    if (cartao) g.cartao = cartao;
+    db.meses[mesAtual].gastos.push(g);
+  } else {
+    const parcelado = document.getElementById("gastoTipo").value === "parcelado";
+    let n = parcelado ? Math.round(parseFloat(document.getElementById("gastoParcelas").value)) : 1;
+    if (!n || n < 2) n = 1;
+    if (n > 48) n = 48;
+    const vira = lerVira();
+    const venc = lerVenc();
+    db.cartoes = db.cartoes || {};
+    db.cartoes[cartao] = { vira, venc };
+    const f = faturaDe(data, vira, venc);
+    const base = n > 1 ? Math.round((valor / n) * 100) / 100 : valor;
+    const ultima = n > 1 ? Math.round((valor - base * (n - 1)) * 100) / 100 : valor;
+    const grupo = "p" + Date.now();
+    const baseMes = db.meses[mesAtual];
+    const g = { desc: n > 1 ? desc + " (1/" + n + ")" : desc, valor: base, cat, forma, data, cartao, noFixo: true, grupo };
+    if (n > 1) { g.parcela = 1; g.totalParcelas = n; g.valorTotal = valor; }
+    baseMes.gastos.push(g);
+    for (let k = 1; k <= n; k++) {
+      const mes = garantirMes(somaMes(f.mes, k - 1), baseMes);
+      mes.fixos.push({
+        nome: n > 1 ? desc + " (" + k + "/" + n + ")" : desc,
+        valor: k === n ? ultima : base,
+        pago: false,
+        tipo: "Cartão de crédito",
+        cartao,
+        venc: venc || 0,
+        parcela: { grupo, n: k, total: n, cat }
+      });
+    }
+    aviso("Lançado na fatura " + cartao + " de " + fmtMes(f.mes) + (n > 1 ? " (e nos " + (n - 1) + " meses seguintes)." : "."));
+  }
+  document.getElementById("gastoDesc").value = "";
+  document.getElementById("gastoValor").value = "";
+  document.getElementById("gastoTipo").value = "avista";
+  atualizarCredito();
+  salvarDados();
+  render();
+}
+
+function remGasto(idx) { remGastoEm(mesAtual, idx); }
+function remGastoEm(mes, idx) {
+  const g = db.meses[mes].gastos[idx];
+  if (g && g.grupo) {
+    Object.values(db.meses).forEach(m => {
+      m.fixos = m.fixos.filter(f => !(f.parcela && f.parcela.grupo === g.grupo));
+    });
+    aviso("Gasto e parcelas da fatura removidos.");
+  }
+  db.meses[mes].gastos.splice(idx, 1);
+  salvarDados();
+  render();
+}
+
+function onFixoTipo() {
+  const cartao = document.getElementById("fixoTipo").value === "Cartão de crédito";
+  document.getElementById("fixoCartao").classList.toggle("hidden", !cartao);
+}
+
+function onFixoRepete() {
+  const rep = document.getElementById("fixoRepete").value === "ate";
+  const ate = document.getElementById("fixoAte");
+  ate.classList.toggle("hidden", !rep);
+  if (rep && !ate.value) ate.value = somaMes(mesAtual, 11);
+}
+
+function addFixo() {
+  const nome = document.getElementById("fixoNome").value.trim();
+  const valor = parseFloat(document.getElementById("fixoValor").value);
+  const tipo = document.getElementById("fixoTipo").value;
+  const banco = document.getElementById("fixoCartao").value;
+  const repete = document.getElementById("fixoRepete").value === "ate";
+  const ate = repete ? document.getElementById("fixoAte").value : "";
+  if (!nome || isNaN(valor)) { aviso("Preencha o nome e o valor da conta."); return; }
+  if (tipo === "Cartão de crédito" && !banco) { aviso("Selecione o banco do cartão."); return; }
+  if (repete && (!ate || ate < mesAtual)) { aviso("Escolha um mês final igual ou depois de " + fmtMes(mesAtual) + "."); return; }
+  const f = { nome, valor, pago: false };
+  if (tipo) f.tipo = tipo;
+  if (tipo === "Cartão de crédito") {
+    f.cartao = banco;
+    const c = db.cartoes && db.cartoes[banco];
+    if (c && c.venc) f.venc = c.venc;
+  }
+  if (!repete) {
+    f.unico = true;
+    db.meses[mesAtual].fixos.push(f);
+  } else {
+    const meses = [];
+    for (let m = mesAtual; m <= ate && meses.length <= 60; m = somaMes(m, 1)) meses.push(m);
+    if (meses.length > 60) { aviso("O máximo é 60 meses de repetição."); return; }
+    const baseMes = db.meses[mesAtual];
+    meses.forEach(m => garantirMes(m, baseMes));
+    const rg = "r" + Date.now();
+    meses.forEach(m => db.meses[m].fixos.push({ ...f, recGrupo: rg, ate }));
+    aviso(nome + " lançada de " + fmtMes(mesAtual) + " até " + fmtMes(ate) + " (" + meses.length + " meses).");
+  }
+  document.getElementById("fixoNome").value = "";
+  document.getElementById("fixoValor").value = "";
+  document.getElementById("fixoRepete").value = "uma";
+  onFixoRepete();
+  salvarDados();
+  render();
+}
+
+let pagandoIdx = null;
+let pagandoMes = "";
+const FORMAS_PAG = { pix: "Pix", boleto: "Boleto", credito: "Crédito" };
+
+function togglePago(idx) {
+  const f = db.meses[mesAtual].fixos[idx];
+  if (f.pago) {
+    f.pago = false;
+    delete f.formaPag;
+    pagandoIdx = null;
+    salvarDados();
+  } else if (pagandoIdx === idx && pagandoMes === mesAtual) {
+    pagandoIdx = null;
+  } else {
+    pagandoIdx = idx;
+    pagandoMes = mesAtual;
+  }
+  render();
+}
+
+function confirmarPagamento(idx, forma) {
+  const f = db.meses[mesAtual].fixos[idx];
+  f.pago = true;
+  f.formaPag = forma;
+  pagandoIdx = null;
+  salvarDados();
+  render();
+}
+
+let removendoIdx = null;
+let removendoMes = "";
+
+function remFixo(idx) {
+  const f = db.meses[mesAtual].fixos[idx];
+  if (f && f.recGrupo) {
+    removendoIdx = (removendoIdx === idx && removendoMes === mesAtual) ? null : idx;
+    removendoMes = mesAtual;
+    render();
+    return;
+  }
+  db.meses[mesAtual].fixos.splice(idx, 1);
+  salvarDados();
+  render();
+}
+
+function removerRepetida(idx, modo) {
+  const f = db.meses[mesAtual].fixos[idx];
+  if (modo === "este") {
+    db.meses[mesAtual].fixos.splice(idx, 1);
+  } else {
+    const rg = f.recGrupo;
+    Object.entries(db.meses).forEach(([m, mm]) => {
+      if (m >= mesAtual) mm.fixos = mm.fixos.filter(x => x.recGrupo !== rg);
+    });
+  }
+  removendoIdx = null;
+  salvarDados();
+  render();
+}
+
+function renderAcumulado() {
+  const dias = {};
+  Object.values(db.meses).forEach(mm => (mm.gastos || []).forEach(g => {
+    if (g.data && g.data.slice(0, 7) === mesAtual) {
+      const d = Number(g.data.slice(8, 10));
+      const o = dias[d] = dias[d] || { pix: 0, credito: 0, debito: 0, total: 0 };
+      const v = Number(g.valor || 0);
+      if (o[g.forma] !== undefined) o[g.forma] += v;
+      o.total += v;
+    }
+  }));
+  const ordem = Object.keys(dias).map(Number).sort((a, b) => a - b);
+  const tot = { pix: 0, credito: 0, debito: 0, total: 0 };
+  ordem.forEach(d => { ["pix", "credito", "debito", "total"].forEach(k => { tot[k] += dias[d][k]; }); });
+  document.getElementById("acumResumo").innerHTML = ordem.length
+    ? `<strong style="color:#1e293b;font-size:1.05rem">Total: ${brl(tot.total)}</strong><br>Pix: ${brl(tot.pix)} · Crédito: ${brl(tot.credito)} · Débito: ${brl(tot.debito)}`
+    : "Nenhum gasto com data neste mês ainda.";
+  const th = "padding:6px 4px;text-align:right;border-bottom:2px solid #e2e8f0;color:#64748b;font-weight:700";
+  const td = "padding:6px 4px;text-align:right;border-bottom:1px solid #f1f5f9";
+  const cel = v => v > 0 ? brl(v) : "—";
+  let acum = 0;
+  const linhas = ordem.map(d => {
+    const o = dias[d];
+    acum += o.total;
+    return `<tr><td style="${td};text-align:left;font-weight:700">${String(d).padStart(2, "0")}/${mesAtual.slice(5)}</td><td style="${td}">${cel(o.pix)}</td><td style="${td}">${cel(o.credito)}</td><td style="${td}">${cel(o.debito)}</td><td style="${td}">${brl(o.total)}</td><td style="${td};font-weight:700;color:#4f46e5">${brl(acum)}</td></tr>`;
+  }).join("");
+  document.getElementById("acumTabela").innerHTML = ordem.length
+    ? `<table style="width:100%;border-collapse:collapse;font-size:.76rem;min-width:420px"><thead><tr><th style="${th};text-align:left">Dia</th><th style="${th}">Pix</th><th style="${th}">Crédito</th><th style="${th}">Débito</th><th style="${th}">Dia</th><th style="${th}">Acumulado</th></tr></thead><tbody>${linhas}</tbody></table>`
+    : "";
+}
+
+function salvarRendaMeta() {
+  db.meses[mesAtual].renda = parseFloat(document.getElementById("inpRenda").value) || 0;
+  const mi = db.meses[mesAtual];
+  const novaMeta = parseFloat(document.getElementById("inpMeta").value) || 0;
+  if (mi.metaOk) {
+    db.reserva = Number(db.reserva || 0) + (novaMeta - Number(mi.metaGuardada || 0));
+    mi.metaGuardada = novaMeta;
+    const h = (db.resHist || []).find(x => x.mes === mesAtual);
+    if (h) h.valor = novaMeta;
+  }
+  mi.meta = novaMeta;
+  salvarDados();
+  render();
+}
+
+function selecionarDia(iso) {
+  diaSel = diaSel === iso ? "" : iso;
+  if (diaSel) document.getElementById("gastoData").value = iso;
+  render();
+}
+
+function renderCalendario(info) {
+  const gd = document.getElementById("gastoData");
+  if (!gd.value || gd.value.slice(0, 7) !== mesAtual) {
+    gd.value = mesAtual === mesCorrente() ? hojeISO() : mesAtual + "-01";
+  }
+  const [a, m] = mesAtual.split("-").map(Number);
+  const dias = new Date(a, m, 0).getDate();
+  const ini = new Date(a, m - 1, 1).getDay();
+  const gastos = info.gastos || [];
+  const porDia = {};
+  const catsDia = {};
+  let totalMes = 0;
+  const porForma = { pix: 0, credito: 0, debito: 0 };
+  gastos.forEach(g => {
+    const v = Number(g.valor || 0);
+    totalMes += v;
+    if (porForma[g.forma] !== undefined) porForma[g.forma] += v;
+  });
+  Object.values(db.meses).forEach(mm => (mm.gastos || []).forEach(g => {
+    if (g.data && g.data.slice(0, 7) === mesAtual) {
+      const d = Number(g.data.slice(8, 10));
+      porDia[d] = (porDia[d] || 0) + Number(g.valor || 0);
+      (catsDia[d] = catsDia[d] || new Set()).add(g.cat);
+    }
+  }));
+  const max = Math.max(0, ...Object.values(porDia));
+  document.getElementById("calHead").innerHTML = ["D", "S", "T", "Q", "Q", "S", "S"].map(x => `<div class="cal-h">${x}</div>`).join("");
+  const hoje = hojeISO();
+  let html = "";
+  for (let i = 0; i < ini; i++) html += "<div></div>";
+  for (let d = 1; d <= dias; d++) {
+    const v = porDia[d] || 0;
+    const r = max ? v / max : 0;
+    const bg = v === 0 ? "#f1f5f9" : r < 0.25 ? "#fde68a" : r < 0.5 ? "#fdba74" : r < 0.75 ? "#fb923c" : "#ef4444";
+    const fg = v > 0 && r >= 0.5 ? "#fff" : "#475569";
+    const iso = mesAtual + "-" + String(d).padStart(2, "0");
+    let ex = "";
+    if (iso === diaSel) ex += "outline:2px solid #4f46e5;outline-offset:1px;";
+    if (iso === hoje) ex += "box-shadow:inset 0 0 0 2px #1e293b;";
+    html += `<div class="cal-d" style="background:${bg};color:${fg};${ex}" onclick="selecionarDia('${iso}')"><span style="display:flex;justify-content:space-between;align-items:center"><span>${d}</span><span style="display:flex;gap:2px">${[...(catsDia[d] || [])].slice(0, 3).map(c => `<i class="mini" style="background:${corCat(c)}"></i>`).join("")}</span></span><b>${v > 0 ? Math.round(v) : ""}</b></div>`;
+  }
+  document.getElementById("calGrid").innerHTML = html;
+  document.getElementById("calTotal").textContent = brl(totalMes);
+  document.getElementById("calForma").textContent = "Pix: " + brl(porForma.pix) + " · Crédito: " + brl(porForma.credito) + " · Débito: " + brl(porForma.debito);
+
+  const box = document.getElementById("calDia");
+  if (diaSel && diaSel.slice(0, 7) === mesAtual) {
+    const doDia = [];
+    Object.entries(db.meses).forEach(([mes, mm]) => (mm.gastos || []).forEach((g, i) => { if (g.data === diaSel) doDia.push({ g, i, mes }); }));
+    const tot = doDia.reduce((s, x) => s + Number(x.g.valor || 0), 0);
+    box.innerHTML = `<div style="font-weight:700;margin-bottom:6px">${fmtData(diaSel)} · ${brl(tot)}</div>` + (doDia.length
+      ? doDia.map(({ g, i, mes }) => `
+        <div class="item">
+          <div>${dotCat(g.cat)}<strong>${esc(g.desc)}</strong> <small style="color:#64748b">(${nomeCat(g.cat)}${g.forma ? " · " + nomeForma(g.forma) + (g.cartao ? " " + esc(g.cartao) : "") : ""}${mes !== mesAtual ? " · fatura " + fmtMes(mes) : ""})</small></div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <span>${brl(g.valor)}</span>
+            <button class="danger" onclick="remGastoEm('${mes}', ${i})">X</button>
+          </div>
+        </div>`).join("")
+      : '<p style="color:#64748b;font-size:.88rem;margin:0">Nenhum gasto neste dia. A data do lançamento já está nele.</p>');
+  } else {
+    box.innerHTML = '<p style="color:#64748b;font-size:.84rem;margin:0">Toque em um dia para ver os gastos dele e lançar nessa data.</p>';
+  }
+}
+
+function montarChips() {
+  const atual = document.getElementById("gastoCat").value;
+  document.getElementById("gastoCatChips").innerHTML = Object.entries(CATS).map(([k, n]) =>
+    `<span class="chip${k === atual ? " on" : ""}" style="--c:${corCat(k)}" onclick="escolherCat('${k}')">${n}</span>`).join("");
+}
+
+function escolherCat(k) {
+  document.getElementById("gastoCat").value = k;
+  montarChips();
+}
+
+function montarCategorias() {
+  montarChips();
+  montarCartoes();
+  document.getElementById("orcInputs").innerHTML = Object.entries(CATS).map(([k, n]) => `<div><label>${dotCat(k)}${n}</label><input type="number" step="0.01" id="orc_${k}" onchange="salvarOrc()"></div>`).join("");
+}
+
+function salvarOrc() {
+  Object.keys(CATS).forEach(cat => {
+    db.meses[mesAtual].orc[cat] = parseFloat(document.getElementById("orc_" + cat).value) || 0;
+  });
+  salvarDados();
+  render();
+}
+
+function salvarBase() {
+  db.saldo = parseFloat(document.getElementById("inpSaldoBase").value) || 0;
+  db.reserva = parseFloat(document.getElementById("inpReservaBase").value) || 0;
+  salvarDados();
+  render();
+}
+
+let toastTimer;
+function aviso(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.style.display = "block";
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.style.display = "none"; }, 3200);
+}
+
+function toggleMetaOk(m) {
+  const info = db.meses[m];
+  if (!info) return;
+  db.resHist = db.resHist || [];
+  if (!info.metaOk) {
+    const v = Number(info.meta || 0);
+    if (v <= 0) { aviso("Defina uma meta maior que zero para este mês (aba Fixos & Orçamento)."); return; }
+    info.metaOk = true;
+    info.metaGuardada = v;
+    db.reserva = Number(db.reserva || 0) + v;
+    db.resHist.push({ mes: m, valor: v, data: new Date().toISOString().slice(0, 10) });
+    aviso(brl(v) + " somados ao que você tem guardado!");
+  } else {
+    db.reserva = Number(db.reserva || 0) - Number(info.metaGuardada || 0);
+    info.metaOk = false;
+    info.metaGuardada = 0;
+    db.resHist = db.resHist.filter(h => h.mes !== m);
+    aviso("Meta de " + m + " desmarcada.");
+  }
+  salvarDados();
+  render();
+}
+
+function salvarPlano() {
+  db.plano = {
+    meta12: parseFloat(document.getElementById("plano12").value) || 0,
+    inicio: document.getElementById("planoInicio").value || mesCorrente()
+  };
+  salvarDados();
+  render();
+}
+
+function mesesDoPlano(inicio) {
+  const [a, m] = inicio.split("-").map(Number);
+  const out = [];
+  for (let i = 0; i < 12; i++) {
+    const d = new Date(a, m - 1 + i, 1);
+    out.push(d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"));
+  }
+  return out;
+}
+
+let sugestaoMes = 0;
+
+function renderResumoMes(info) {
+  const calc = calcularAcumuladoAte(mesAtual);
+  const renda = Number(info.renda || 0);
+  const fixos = calc.fixos;
+  const orc = calc.orcTotal;
+  const sobra = renda - fixos - orc;
+  const plano = db.plano || {};
+  const meta12 = Number(plano.meta12 || 0);
+  const lista = mesesDoPlano(plano.inicio || mesCorrente());
+  const pos = lista.indexOf(mesAtual);
+  const restantes = pos >= 0 ? lista.length - pos : (mesAtual < lista[0] ? lista.length : 0);
+  const guardado = Number(db.reserva || 0);
+  const falta = Math.max(0, meta12 - guardado);
+
+  const linha = (t, v, cor, forte) => `<div style="display:flex;justify-content:space-between;padding:3px 0;${forte ? "border-top:2px solid #e2e8f0;margin-top:4px;padding-top:6px;font-weight:800;font-size:1rem;" : ""}"><span>${t}</span><span style="color:${cor || "inherit"}">${v}</span></div>`;
+  let html = linha("Renda do mês", brl(renda)) +
+    linha("− Contas fixas do mês", brl(fixos)) +
+    linha("− Orçamento planejado (o que posso gastar)", brl(orc)) +
+    linha("= Sobra para guardar", brl(sobra), sobra >= 0 ? "#16a34a" : "#dc2626", true);
+
+  let sug = 0;
+  let msg = "";
+  if (sobra <= 0) {
+    msg = renda > 0 ? "Contas fixas + orçamento passam da renda. Ajuste o orçamento antes de definir quanto guardar." : "Informe a renda deste mês para ver a sugestão.";
+  } else if (meta12 > 0 && restantes > 0) {
+    const nec = falta / restantes;
+    if (falta <= 0) {
+      msg = "🎉 Você já atingiu a meta de 12 meses (" + brl(meta12) + ").";
+    } else if (nec <= sobra) {
+      sug = Math.ceil(nec * 100) / 100;
+      msg = "Para bater " + brl(meta12) + " em 12 meses, guarde " + brl(sug) + " por mês (faltam " + restantes + " meses). Cabe na sua sobra.";
+    } else {
+      sug = Math.floor(sobra * 100) / 100;
+      msg = "A meta pede " + brl(nec) + " por mês, mas a sobra é " + brl(sobra) + ". Guardando a sobra inteira ainda faltam " + brl(nec - sobra) + " por mês.";
+    }
+  } else if (meta12 > 0) {
+    msg = "Este mês está fora do período da meta de 12 meses (aba Guardado).";
+  } else {
+    sug = Math.floor(sobra * 100) / 100;
+    msg = "Sugestão: guardar a sobra. Defina sua meta de 12 meses na aba Guardado para uma sugestão mais precisa.";
+  }
+  html += `<p style="margin:10px 0 0;color:#475569;font-size:.86rem">${msg}</p>`;
+  document.getElementById("resumoMes").innerHTML = html;
+
+  sugestaoMes = sug;
+  const btn = document.getElementById("btnSug");
+  const mostrar = sug > 0 && !info.metaOk && Math.abs(sug - Number(info.meta || 0)) > 0.004;
+  btn.classList.toggle("hidden", !mostrar);
+  btn.textContent = "Usar sugestão: guardar " + brl(sug) + " neste mês";
+}
+
+function usarSugestao() {
+  if (sugestaoMes <= 0) return;
+  document.getElementById("inpMeta").value = sugestaoMes;
+  salvarRendaMeta();
+  aviso("Meta do mês ajustada para " + brl(sugestaoMes) + ".");
+}
+
+function renderGuardado() {
+  const info = db.meses[mesAtual];
+  const btn = document.getElementById("btnMetaOk");
+  if (btn && info) {
+    btn.className = info.metaOk ? "ok" : "sec";
+    btn.textContent = info.metaOk ? "✓ Meta do mês guardada (toque para desfazer)" : "OK, consegui guardar a meta deste mês";
+  }
+  const plano = db.plano || {};
+  const meta12 = Number(plano.meta12 || 0);
+  const inicio = plano.inicio || mesCorrente();
+  document.getElementById("plano12").value = meta12 || "";
+  document.getElementById("planoInicio").value = inicio;
+  const guardado = Number(db.reserva || 0);
+  document.getElementById("lblGuardadoTotal").textContent = brl(guardado);
+
+  const pct = meta12 > 0 ? Math.min(100, (guardado / meta12) * 100) : 0;
+  document.getElementById("barPlano").style.width = pct + "%";
+  document.getElementById("lblPlanoPct").textContent = meta12 > 0 ? pct.toFixed(0) + "%" : "";
+  document.getElementById("lblPlanoTxt").textContent = meta12 > 0 ? brl(guardado) + " de " + brl(meta12) : "Defina sua meta acima";
+
+  const lista = mesesDoPlano(inicio);
+  const sugerido = meta12 / 12;
+  const marcados = lista.filter(m => db.meses[m] && db.meses[m].metaOk).length;
+  document.getElementById("lblPlanoInfo").textContent = meta12 > 0
+    ? "Guardar " + brl(sugerido) + " por mês. Falta " + brl(Math.max(0, meta12 - guardado)) + " · " + marcados + " de 12 meses marcados."
+    : "";
+
+  document.getElementById("listaPlano").innerHTML = lista.map(m => {
+    const mi = db.meses[m];
+    const valor = mi && Number(mi.meta) > 0 ? mi.meta : sugerido;
+    const acao = mi
+      ? `<button class="${mi.metaOk ? "ok" : "sec"}" style="width:auto;padding:6px 10px;font-size:.8rem" onclick="toggleMetaOk('${m}')">${mi.metaOk ? "✓ Guardado" : "OK"}</button>`
+      : `<small style="color:#94a3b8">mês não criado</small>`;
+    return `<div class="item"><span>${m}</span><div style="display:flex;gap:8px;align-items:center"><strong>${brl(valor)}</strong>${acao}</div></div>`;
+  }).join("");
+}
+
+function novoMes() {
+  const chaves = Object.keys(db.meses).sort();
+  const [ano, mes] = chaves[chaves.length - 1].split("-").map(Number);
+  const d = new Date(ano, mes, 1);
+  const novo = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+  const atual = db.meses[mesAtual];
+  db.meses[novo] = {
+    renda: atual.renda,
+    fixos: JSON.parse(JSON.stringify(atual.fixos)).filter(f => !f.parcela && !f.recGrupo && !f.unico).map(f => { const c = { ...f, pago: false }; delete c.formaPag; return c; }),
+    orc: JSON.parse(JSON.stringify(atual.orc)),
+    gastos: [],
+    meta: atual.meta
+  };
+  mesAtual = novo;
+  salvarDados();
+  render();
+  aviso("Mês " + novo + " criado.");
+}
+
+function exportarDados() {
+  const txt = JSON.stringify(db);
+  document.getElementById("backupArea").value = txt;
+  if (navigator.clipboard) navigator.clipboard.writeText(txt).catch(() => {});
+}
+
+function importarDados() {
+  try {
+    const obj = JSON.parse(document.getElementById("backupArea").value);
+    if (obj && obj.meses) {
+      db = obj;
+      salvarDados();
+      render();
+      aviso("Backup importado com sucesso!");
+    }
+  } catch (e) {
+    aviso("JSON inválido. Confira o texto colado.");
+  }
+}
+
+let resetArmado = false;
+function resetarPadrao() {
+  const btn = document.querySelector("button.danger[onclick='resetarPadrao()']");
+  if (!resetArmado) {
+    resetArmado = true;
+    btn.textContent = "Toque de novo para confirmar";
+    setTimeout(() => { resetArmado = false; btn.textContent = "Apagar tudo e recomeçar"; }, 4000);
+    return;
+  }
+  resetArmado = false;
+  btn.textContent = "Apagar tudo e recomeçar";
+  db = dadosIniciais();
+  mesAtual = mesCorrente();
+  salvarDados();
+  render();
+  aviso("Tudo zerado.");
+}
+
+montarCategorias();
+document.getElementById("gastoData").value = hojeISO();
+render();
+</script>
+</body>
+</html>
