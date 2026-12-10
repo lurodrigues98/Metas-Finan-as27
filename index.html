@@ -15,6 +15,9 @@
   header{background:#4f46e5;color:#fff;padding:18px 16px;text-align:center;box-shadow:0 2px 8px rgba(79,70,229,.25)}
   header h1{margin:0;font-size:1.3rem}
   header p{margin:4px 0 0;font-size:.82rem;opacity:.9}
+  .user-bar{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#fff;border-radius:12px;padding:10px 14px;margin-bottom:12px;box-shadow:0 1px 4px rgba(15,23,42,.06);font-size:.82rem}
+  .user-bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#334155;font-weight:600}
+  .user-bar button{width:auto;padding:6px 12px;font-size:.78rem}
   main{max-width:720px;margin:auto;padding:12px}
   .card{background:#fff;border-radius:14px;padding:16px;margin-bottom:12px;box-shadow:0 1px 4px rgba(15,23,42,.06)}
   h2{font-size:1.05rem;margin:0 0 12px;display:flex;justify-content:space-between;align-items:center}
@@ -57,251 +60,314 @@
   .leg i{display:inline-block;width:14px;height:14px;border-radius:4px}
   #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#1e293b;color:#fff;padding:10px 16px;border-radius:10px;font-size:.88rem;max-width:90%;z-index:50;display:none;text-align:center}
   textarea{width:100%;min-height:95px;padding:10px;border-radius:9px;border:1px solid #cbd5e1;font-family:monospace;font-size:.8rem}
+  .auth-err{color:#dc2626;font-size:.84rem;margin:6px 0 0;min-height:18px}
+  .auth-ok{color:#16a34a;font-size:.84rem;margin:6px 0 0;min-height:18px}
+  .mode-tabs{display:flex;gap:6px;margin-bottom:14px}
+  .mode-tab{flex:1;padding:8px;background:#e2e8f0;color:#334155;border-radius:9px;font-size:.78rem}
+  .mode-tab.active{background:#4f46e5;color:#fff}
 </style>
 </head>
 <body>
 <header>
   <h1>Minhas Finanças</h1>
-  <p>Controle mensal, metas e reserva</p>
+  <p id="subHeader">Controle mensal, metas e reserva</p>
 </header>
 
 <main>
-  <div class="card">
-    <div class="row" style="margin-bottom:12px">
-      <div style="flex:1">
-        <label for="mesSelect">Mês selecionado</label>
-        <select id="mesSelect"></select>
-      </div>
-      <div style="width:120px;padding-top:20px">
-        <button class="sec" onclick="novoMes()">+ Mês</button>
-      </div>
+  <div id="authCard" class="card">
+    <h2 id="authTitle">Entrar na sua conta</h2>
+    <div class="mode-tabs">
+      <button type="button" class="mode-tab active" id="modeLogin" onclick="setAuthMode('login')">Entrar</button>
+      <button type="button" class="mode-tab" id="modeCadastro" onclick="setAuthMode('cadastro')">Criar conta</button>
+      <button type="button" class="mode-tab" id="modeReset" onclick="setAuthMode('reset')">Redefinir senha</button>
     </div>
+    <p id="authDesc" style="font-size:.84rem;color:#64748b;margin:-4px 0 12px">Use o seu e-mail liberado e senha.</p>
 
-    <div class="grid" style="margin-bottom:10px">
-      <div class="stat">
-        <small>Saldo Inicial Base</small>
-        <strong id="lblSaldoBase">R$ 0,00</strong>
-      </div>
-      <div class="stat">
-        <small>Reserva Atual</small>
-        <strong class="neu" id="lblReserva">R$ 0,00</strong>
-      </div>
-      <div class="stat">
-        <small>Fluxo do Mês</small>
-        <strong id="lblFluxoMes">R$ 0,00</strong>
-      </div>
-      <div class="stat">
-        <small>Saldo Acumulado</small>
-        <strong id="lblSaldoAcum">R$ 0,00</strong>
-      </div>
+    <div style="margin-bottom:10px">
+      <label for="authEmail">E-mail</label>
+      <input type="email" id="authEmail" placeholder="voce@exemplo.com" autocomplete="email">
     </div>
-
-    <div class="grid-3">
-      <div class="stat">
-        <small>Renda</small>
-        <strong class="pos" id="lblRenda">R$ 0,00</strong>
-      </div>
-      <div class="stat">
-        <small>Fixos + Orç/Gastos</small>
-        <strong id="lblSaidas">R$ 0,00</strong>
-      </div>
-      <div class="stat">
-        <small>Meta do Mês</small>
-        <strong class="neu" id="lblMeta">R$ 0,00</strong>
-      </div>
+    <div id="boxAuthSenha" style="margin-bottom:10px">
+      <label for="authSenha">Senha</label>
+      <input type="password" id="authSenha" placeholder="Mínimo 6 caracteres" autocomplete="current-password">
     </div>
+    <div id="boxAuthSenha2" class="hidden" style="margin-bottom:12px">
+      <label for="authSenha2">Confirmar senha</label>
+      <input type="password" id="authSenha2" placeholder="Repita a senha" autocomplete="new-password">
+    </div>
+    <div class="row" style="margin-bottom:4px">
+      <button type="button" id="btnAuthSubmit" onclick="enviarAuth()">Entrar</button>
+    </div>
+    <p id="authErro" class="auth-err"></p>
+    <p id="authSucesso" class="auth-ok"></p>
   </div>
 
-  <div class="tabs">
-    <button class="tab active" id="btnTabResumo" onclick="setTab('resumo')">Resumo & Gastos</button>
-    <button class="tab" id="btnTabFixos" onclick="setTab('fixos')">Fixos & Orçamento</button>
-    <button class="tab" id="btnTabGuardado" onclick="setTab('guardado')">Guardado & Meta 12m</button>
-    <button class="tab" id="btnTabBackup" onclick="setTab('backup')">Backup & Ajustes</button>
-  </div>
+  <div id="appContent" class="hidden">
+    <div class="user-bar">
+      <span id="lblUsuarioEmail">Conectado</span>
+      <button class="sec" onclick="sairConta()">Sair</button>
+    </div>
 
-  <div id="tabResumo">
     <div class="card">
-      <h2>Lançar gasto variável</h2>
-      <div class="row">
-        <input type="text" id="gastoDesc" placeholder="Descrição (ex: Mercado)">
-        <input type="number" step="0.01" id="gastoValor" placeholder="Valor (R$)" style="max-width:130px">
-      </div>
-      <div class="row">
+      <div class="row" style="margin-bottom:12px">
         <div style="flex:1">
-          <label for="gastoData">Data do gasto</label>
-          <input type="date" id="gastoData" onchange="atualizarCredito()">
+          <label for="mesSelect">Mês selecionado</label>
+          <select id="mesSelect"></select>
+        </div>
+        <div style="width:120px;padding-top:20px">
+          <button class="sec" onclick="novoMes()">+ Mês</button>
         </div>
       </div>
-      <div class="row">
-        <select id="gastoForma" onchange="atualizarCredito()">
-          <option value="pix">Pix</option>
-          <option value="credito">Cartão de crédito</option>
-          <option value="debito">Cartão de débito</option>
-        </select>
-      </div>
-      <div class="row hidden" id="boxCartao">
-        <select id="gastoCartao" onchange="onCartaoChange()"></select>
-        <input type="text" id="gastoCartaoOutro" placeholder="Nome do cartão" class="hidden" oninput="atualizarCredito()">
-      </div>
-      <div class="row hidden" id="boxCredito">
-        <select id="gastoTipo" onchange="atualizarCredito()">
-          <option value="avista">À vista (1x)</option>
-          <option value="parcelado">Parcelado</option>
-        </select>
-        <input type="number" id="gastoParcelas" min="2" max="48" step="1" value="2" placeholder="Nº de parcelas" class="hidden" style="max-width:150px" oninput="atualizarCredito()">
-      </div>
-      <div class="row hidden" id="boxVira">
-        <div style="flex:1">
-          <label for="cartaoVira">Dia que o cartão vira</label>
-          <input type="number" id="cartaoVira" min="1" max="31" step="1" placeholder="Ex: 5" oninput="salvarVira()">
+
+      <div class="grid" style="margin-bottom:10px">
+        <div class="stat">
+          <small>Saldo Inicial Base</small>
+          <strong id="lblSaldoBase">R$ 0,00</strong>
         </div>
-        <div style="flex:1">
-          <label for="cartaoVenc">Dia do vencimento</label>
-          <input type="number" id="cartaoVenc" min="1" max="31" step="1" placeholder="Ex: 12" oninput="salvarVira()">
+        <div class="stat">
+          <small>Reserva Atual</small>
+          <strong class="neu" id="lblReserva">R$ 0,00</strong>
+        </div>
+        <div class="stat">
+          <small>Fluxo do Mês</small>
+          <strong id="lblFluxoMes">R$ 0,00</strong>
+        </div>
+        <div class="stat">
+          <small>Saldo Acumulado</small>
+          <strong id="lblSaldoAcum">R$ 0,00</strong>
         </div>
       </div>
-      <p id="infoParcela" class="hidden" style="font-size:.84rem;color:#475569;margin:0 0 8px"></p>
-      
-      <label>Categoria</label>
-      <div id="gastoCatChips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px"></div>
-      <input type="hidden" id="gastoCat" value="mercado">
-      <div class="row">
-        <button onclick="addGasto()">Adicionar gasto</button>
-      </div>
-    </div>
 
-    <div class="card">
-      <h2>Calendário de gastos <span id="calTotal" style="font-size:.85rem;color:#64748b;font-weight:600"></span></h2>
-      <div class="cal" id="calHead"></div>
-      <div class="cal" id="calGrid" style="margin-top:4px"></div>
-      <div class="leg"><span>menos</span><i style="background:#fde68a"></i><i style="background:#fdba74"></i><i style="background:#fb923c"></i><i style="background:#ef4444"></i><span>mais</span></div>
-      <p id="calForma" style="font-size:.84rem;color:#475569;margin:10px 0 0"></p>
-      <div id="calDia" style="margin-top:12px"></div>
-    </div>
-
-    <div class="card">
-      <h2>Gasto acumulado do mês</h2>
-      <p id="acumResumo" style="font-size:.88rem;color:#475569;margin:-4px 0 10px"></p>
-      <div style="overflow-x:auto" id="acumTabela"></div>
-    </div>
-
-    <div class="card">
-      <h2>Orçamento por categoria</h2>
-      <div id="orcBars"></div>
-    </div>
-
-    <div class="card">
-      <h2>Gastos lançados no mês</h2>
-      <div id="listaGastos"></div>
-    </div>
-  </div>
-
-  <div id="tabFixos" class="hidden">
-    <div class="card">
-      <h2>Renda e Meta do mês</h2>
-      <div class="grid">
-        <div>
-          <label>Renda do mês (R$)</label>
-          <input type="number" step="0.01" id="inpRenda" onchange="salvarRendaMeta()">
+      <div class="grid-3">
+        <div class="stat">
+          <small>Renda</small>
+          <strong class="pos" id="lblRenda">R$ 0,00</strong>
         </div>
-        <div>
-          <label>Meta a guardar (R$)</label>
-          <input type="number" step="0.01" id="inpMeta" onchange="salvarRendaMeta()">
+        <div class="stat">
+          <small>Fixos + Orç/Gastos</small>
+          <strong id="lblSaidas">R$ 0,00</strong>
+        </div>
+        <div class="stat">
+          <small>Meta do Mês</small>
+          <strong class="neu" id="lblMeta">R$ 0,00</strong>
         </div>
       </div>
-      <div id="resumoMes" style="margin-top:14px;font-size:.9rem"></div>
-      <button id="btnSug" class="sec hidden" style="margin-top:8px" onclick="usarSugestao()"></button>
-      <button id="btnMetaOk" class="sec" style="margin-top:10px" onclick="toggleMetaOk(mesAtual)">Consegui guardar a meta deste mês</button>
     </div>
 
-    <div class="card">
-      <h2>Orçamento planejado (R$)</h2>
-      <div class="grid" id="orcInputs"></div>
+    <div class="tabs">
+      <button class="tab active" id="btnTabResumo" onclick="setTab('resumo')">Resumo & Gastos</button>
+      <button class="tab" id="btnTabFixos" onclick="setTab('fixos')">Fixos & Orçamento</button>
+      <button class="tab" id="btnTabGuardado" onclick="setTab('guardado')">Guardado & Meta 12m</button>
+      <button class="tab" id="btnTabBackup" onclick="setTab('backup')">Backup & Ajustes</button>
+    <button class="tab" id="btnTabContas" style="flex-basis:100%" onclick="setTab('contas')">💳 Cartões, Débito & Pix</button>
     </div>
 
-    <div class="card">
-      <h2>Contas fixas (<span id="totalFixosLbl">R$ 0,00</span>)</h2>
-      <p id="resumoPagos" style="font-size:.84rem;color:#475569;margin:-4px 0 10px"></p>
-      <div class="row">
-        <input type="text" id="fixoNome" placeholder="Nome da conta">
-        <input type="number" step="0.01" id="fixoValor" placeholder="Valor (R$)" style="max-width:130px">
+    <div id="tabResumo">
+      <div class="card">
+        <h2>Lançar gasto variável</h2>
+        <div class="row">
+          <input type="text" id="gastoDesc" placeholder="Descrição (ex: Mercado)">
+          <input type="number" step="0.01" id="gastoValor" placeholder="Valor (R$)" style="max-width:130px">
+        </div>
+        <div class="row">
+          <div style="flex:1">
+            <label for="gastoData">Data do gasto</label>
+            <input type="date" id="gastoData" onchange="atualizarCredito()">
+          </div>
+        </div>
+        <div class="row">
+          <select id="gastoForma" onchange="atualizarCredito()">
+            <option value="pix">Pix</option>
+            <option value="credito">Cartão de crédito</option>
+            <option value="debito">Cartão de débito</option>
+          </select>
+        </div>
+        <div class="row hidden" id="boxCartao">
+          <select id="gastoCartao" onchange="onCartaoChange()"></select>
+          <input type="text" id="gastoCartaoOutro" placeholder="Nome do cartão" class="hidden" oninput="atualizarCredito()">
+        </div>
+        <div class="row hidden" id="boxCredito">
+          <select id="gastoTipo" onchange="atualizarCredito()">
+            <option value="avista">À vista (1x)</option>
+            <option value="parcelado">Parcelado</option>
+          </select>
+          <input type="number" id="gastoParcelas" min="2" max="48" step="1" value="2" placeholder="Nº de parcelas" class="hidden" style="max-width:150px" oninput="atualizarCredito()">
+        </div>
+        <div class="row hidden" id="boxVira">
+          <div style="flex:1">
+            <label for="cartaoVira">Dia que o cartão vira</label>
+            <input type="number" id="cartaoVira" min="1" max="31" step="1" placeholder="Ex: 5" oninput="salvarVira()">
+          </div>
+          <div style="flex:1">
+            <label for="cartaoVenc">Dia do vencimento</label>
+            <input type="number" id="cartaoVenc" min="1" max="31" step="1" placeholder="Ex: 12" oninput="salvarVira()">
+          </div>
+        </div>
+        <p id="infoParcela" class="hidden" style="font-size:.84rem;color:#475569;margin:0 0 8px"></p>
+      <p id="infoLimite" class="hidden" style="font-size:.88rem;font-weight:700;color:#4f46e5;margin:0 0 8px"></p>
+
+        <label>Categoria</label>
+        <div id="gastoCatChips" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px"></div>
+        <input type="hidden" id="gastoCat" value="mercado">
+        <div class="row">
+          <button onclick="addGasto()">Adicionar gasto</button>
+        </div>
       </div>
-      <div class="row">
-        <select id="fixoTipo" onchange="onFixoTipo()"></select>
-        <select id="fixoCartao" class="hidden"></select>
+
+      <div class="card">
+        <h2>Calendário de gastos <span id="calTotal" style="font-size:.85rem;color:#64748b;font-weight:600"></span></h2>
+        <div class="cal" id="calHead"></div>
+        <div class="cal" id="calGrid" style="margin-top:4px"></div>
+        <div class="leg"><span>menos</span><i style="background:#fde68a"></i><i style="background:#fdba74"></i><i style="background:#fb923c"></i><i style="background:#ef4444"></i><span>mais</span></div>
+        <p id="calForma" style="font-size:.84rem;color:#475569;margin:10px 0 0"></p>
+        <div id="calDia" style="margin-top:12px"></div>
       </div>
-      <div class="row">
-        <select id="fixoRepete" onchange="onFixoRepete()">
-          <option value="uma">Cobrar só neste mês</option>
-          <option value="ate">Repetir todo mês até…</option>
-        </select>
-        <input type="month" id="fixoAte" class="hidden">
+
+      <div class="card">
+        <h2>Gasto acumulado do mês</h2>
+        <p id="acumResumo" style="font-size:.88rem;color:#475569;margin:-4px 0 10px"></p>
+        <div style="overflow-x:auto" id="acumTabela"></div>
       </div>
-      <div class="row">
-        <button onclick="addFixo()">+ Adicionar conta fixa</button>
+
+      <div class="card">
+        <h2>Orçamento por categoria</h2>
+        <div id="orcBars"></div>
       </div>
-      <div id="listaFixos"></div>
+
+      <div class="card">
+        <h2>Gastos lançados no mês</h2>
+        <div id="listaGastos"></div>
+      </div>
     </div>
+
+    <div id="tabFixos" class="hidden">
+      <div class="card">
+        <h2>Renda e Meta do mês</h2>
+        <div class="grid">
+          <div>
+            <label>Renda do mês (R$)</label>
+            <input type="number" step="0.01" id="inpRenda" onchange="salvarRendaMeta()">
+          </div>
+          <div>
+            <label>Meta a guardar (R$)</label>
+            <input type="number" step="0.01" id="inpMeta" onchange="salvarRendaMeta()">
+          </div>
+        </div>
+        <div id="resumoMes" style="margin-top:14px;font-size:.9rem"></div>
+        <button id="btnSug" class="sec hidden" style="margin-top:8px" onclick="usarSugestao()"></button>
+        <button id="btnMetaOk" class="sec" style="margin-top:10px" onclick="toggleMetaOk(mesAtual)">Consegui guardar a meta deste mês</button>
+      </div>
+
+      <div class="card">
+        <h2>Orçamento planejado (R$)</h2>
+        <div class="grid" id="orcInputs"></div>
+      </div>
+
+      <div class="card">
+        <h2>Contas fixas (<span id="totalFixosLbl">R$ 0,00</span>)</h2>
+        <p id="resumoPagos" style="font-size:.84rem;color:#475569;margin:-4px 0 10px"></p>
+        <div class="row">
+          <input type="text" id="fixoNome" placeholder="Nome da conta">
+          <input type="number" step="0.01" id="fixoValor" placeholder="Valor (R$)" style="max-width:130px">
+        </div>
+        <div class="row">
+          <select id="fixoTipo" onchange="onFixoTipo()"></select>
+          <select id="fixoCartao" class="hidden"></select>
+        </div>
+        <div class="row">
+          <select id="fixoRepete" onchange="onFixoRepete()">
+            <option value="uma">Cobrar só neste mês</option>
+            <option value="ate">Repetir todo mês até…</option>
+          </select>
+          <input type="month" id="fixoAte" class="hidden">
+        </div>
+        <div class="row">
+          <button onclick="addFixo()">+ Adicionar conta fixa</button>
+        </div>
+        <div id="listaFixos"></div>
+      </div>
+    </div>
+
+    <div id="tabContas" class="hidden">
+    <div class="card">
+      <h2>Adicionar cartão / conta</h2>
+      <div class="row"><select id="ctTipo"><option value="credito">💳 Cartão de crédito (limite)</option><option value="debito">🏧 Débito (saldo do mês)</option><option value="pix">⚡ Pix (saldo do mês)</option></select></div>
+      <div class="row"><input type="text" id="ctNome" list="ctLista" placeholder="Nome (ex: Nubank)"><datalist id="ctLista"></datalist><input type="number" step="0.01" id="ctValor" placeholder="Limite / saldo" style="max-width:140px"></div>
+      <button onclick="addConta()">+ Adicionar</button>
+      <p style="font-size:.84rem;color:#475569;margin:10px 0 0">Depois escolha o cartão ao lançar um gasto: o limite ou saldo disponível diminui sozinho. Débito e Pix: informe o saldo de cada mês.</p>
+    </div>
+    <div id="listaContas"></div>
   </div>
 
   <div id="tabGuardado" class="hidden">
-    <div class="card">
-      <h2>Quanto tenho guardado</h2>
-      <div style="font-size:1.7rem;font-weight:700;color:#16a34a" id="lblGuardadoTotal">R$ 0,00</div>
-      <p style="font-size:.84rem;color:#475569;margin:4px 0 0">Soma da reserva inicial com as metas mensais marcadas como guardadas.</p>
-    </div>
+      <div class="card">
+        <h2>Quanto tenho guardado</h2>
+        <div style="font-size:1.7rem;font-weight:700;color:#16a34a" id="lblGuardadoTotal">R$ 0,00</div>
+        <p style="font-size:.84rem;color:#475569;margin:4px 0 0">Soma da reserva inicial com as metas mensais marcadas como guardadas.</p>
+      </div>
 
-    <div class="card">
-      <h2>Meta de 12 meses</h2>
-      <div class="grid">
-        <div>
-          <label>Quanto quero juntar (R$)</label>
-          <input type="number" step="0.01" id="plano12" onchange="salvarPlano()">
+      <div class="card">
+        <h2>Meta de 12 meses</h2>
+        <div class="grid">
+          <div>
+            <label>Quanto quero juntar (R$)</label>
+            <input type="number" step="0.01" id="plano12" onchange="salvarPlano()">
+          </div>
+          <div>
+            <label>Mês de início (AAAA-MM)</label>
+            <input type="month" id="planoInicio" onchange="salvarPlano()">
+          </div>
         </div>
-        <div>
-          <label>Mês de início (AAAA-MM)</label>
-          <input type="month" id="planoInicio" onchange="salvarPlano()">
+        <div style="margin-top:14px">
+          <div class="bar-head"><span id="lblPlanoTxt">Defina sua meta acima</span><span id="lblPlanoPct"></span></div>
+          <div class="bar"><div id="barPlano" style="width:0%"></div></div>
+          <p style="font-size:.84rem;color:#475569;margin:8px 0 0" id="lblPlanoInfo"></p>
         </div>
       </div>
-      <div style="margin-top:14px">
-        <div class="bar-head"><span id="lblPlanoTxt">Defina sua meta acima</span><span id="lblPlanoPct"></span></div>
-        <div class="bar"><div id="barPlano" style="width:0%"></div></div>
-        <p style="font-size:.84rem;color:#475569;margin:8px 0 0" id="lblPlanoInfo"></p>
-      </div>
-    </div>
 
-    <div class="card">
-      <h2>Mês a mês</h2>
-      <p style="font-size:.84rem;color:#475569;margin:-4px 0 10px">Toque em "OK" quando conseguir guardar a meta daquele mês.</p>
-      <div id="listaPlano"></div>
-    </div>
-  </div>
-
-  <div id="tabBackup" class="hidden">
-    <div class="card">
-      <h2>Saldo inicial e Reserva</h2>
-      <div class="grid" style="margin-bottom:10px">
-        <div>
-          <label>Saldo inicial base (R$)</label>
-          <input type="number" step="0.01" id="inpSaldoBase" onchange="salvarBase()">
-        </div>
-        <div>
-          <label>Reserva acumulada (R$)</label>
-          <input type="number" step="0.01" id="inpReservaBase" onchange="salvarBase()">
-        </div>
+      <div class="card">
+        <h2>Mês a mês</h2>
+        <p style="font-size:.84rem;color:#475569;margin:-4px 0 10px">Toque em "OK" quando conseguir guardar a meta daquele mês.</p>
+        <div id="listaPlano"></div>
       </div>
     </div>
 
-    <div class="card">
-      <h2>Exportar / Importar Backup</h2>
-      <p style="font-size:.84rem;color:#475569;margin-top:0">Guarde o código JSON abaixo de vez em quando para manter uma cópia de segurança dos seus dados.</p>
-      <div class="row">
-        <button onclick="exportarDados()">Exportar JSON</button>
-        <button class="sec" onclick="importarDados()">Importar JSON</button>
+    <div id="tabBackup" class="hidden">
+      <div class="card hidden" id="admBox">
+        <h2>Liberar acessos</h2>
+        <p style="font-size:.84rem;color:#475569;margin:-4px 0 10px">Digite o e-mail da pessoa e toque em Liberar. Ela vai em "Criar conta" e define a própria senha.</p>
+        <div class="row">
+          <input type="email" id="admEmail" placeholder="email@pessoa.com">
+          <button type="button" style="max-width:110px" onclick="liberarEmail()">Liberar</button>
+        </div>
+        <div id="admLista"></div>
       </div>
-      <textarea id="backupArea" placeholder="Cole aqui um backup JSON para importar ou clique em Exportar..."></textarea>
-      <div style="margin-top:10px">
-        <button class="danger" onclick="resetarPadrao()">Apagar tudo e recomeçar</button>
+
+      <div class="card">
+        <h2>Saldo inicial e Reserva</h2>
+        <div class="grid" style="margin-bottom:10px">
+          <div>
+            <label>Saldo inicial base (R$)</label>
+            <input type="number" step="0.01" id="inpSaldoBase" onchange="salvarBase()">
+          </div>
+          <div>
+            <label>Reserva acumulada (R$)</label>
+            <input type="number" step="0.01" id="inpReservaBase" onchange="salvarBase()">
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Exportar / Importar Backup</h2>
+        <p style="font-size:.84rem;color:#475569;margin-top:0">Guarde o código JSON abaixo de vez em quando para manter uma cópia de segurança dos seus dados.</p>
+        <div class="row">
+          <button onclick="exportarDados()">Exportar JSON</button>
+          <button class="sec" onclick="importarDados()">Importar JSON</button>
+        </div>
+        <textarea id="backupArea" placeholder="Cole aqui um backup JSON para importar ou clique em Exportar..."></textarea>
+        <div style="margin-top:10px">
+          <button class="danger" onclick="resetarPadrao()">Apagar tudo e recomeçar</button>
+        </div>
       </div>
     </div>
   </div>
@@ -309,22 +375,65 @@
 
 <div id="toast"></div>
 
-<script>
-const STORAGE_KEY = "minhas_financas_modelo_v1";
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {
+  getAuth,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
+  signOut,
+  setPersistence,
+  browserLocalPersistence
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {
+  getFirestore,
+  doc,
+  getDoc,
+  setDoc,
+  deleteDoc,
+  collection,
+  getDocs
+} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyB_7nwqqzOdi3Vq0wDbZLPcV6LpYHUikyY",
+  authDomain: "metas27.firebaseapp.com",
+  projectId: "metas27",
+  storageBucket: "metas27.firebasestorage.app",
+  messagingSenderId: "500471108964",
+  appId: "1:500471108964:web:217d296e9c67a6af66d671",
+  measurementId: "G-R9FNH49MNG"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const firestore = getFirestore(app);
+
+let currentUser = null;
+let pagandoIdx = null;
+let pagandoMes = "";
+let removendoIdx = null;
+let removendoMes = "";
+let sugestaoMes = 0;
+let diaSel = "";
+let toastTimer;
+let resetArmado = false;
 
 const CATS = {
-  mercado: "Alimentação / Mercado",
-  alimfora: "Alimentação fora",
-  compras: "Compras pessoais",
-  farmacia: "Farmácia",
-  gasolina: "Gasolina",
-  ifood: "iFood",
-  lazer: "Lazer",
-  outros: "Outros",
-  saude: "Saúde / Cuidados",
-  transporte: "Transporte / Uber / 99",
-  assinaturas: "Assinaturas",
-  carro: "Carro / Estac. / Pedágio / Lava Jato"
+  mercado: "🛒 Alimentação / Mercado",
+  alimfora: "🍽️ Alimentação fora",
+  compras: "🛍️ Compras pessoais",
+  farmacia: "💊 Farmácia",
+  gasolina: "⛽ Gasolina",
+  ifood: "🛵 iFood",
+  lazer: "🎮 Lazer",
+  outros: "✨ Outros",
+  saude: "🩺 Saúde / Cuidados",
+  transporte: "🚕 Transporte / Uber / 99",
+  assinaturas: "🎬 Assinaturas",
+  carro: "🚗 Carro / Estac. / Pedágio / Lava Jato"
 };
 const CORES = {
   mercado: "#16a34a",
@@ -340,7 +449,8 @@ const CORES = {
   assinaturas: "#c026d3",
   carro: "#0f766e"
 };
-const TIPOS_FIXO = ["Telefone", "Aluguel", "Carro", "Empresário", "Cartão de crédito", "Empréstimos", "Seguro", "Compras online"];
+const TIPOS_FIXO = ["Telefone", "Aluguel", "Carro", "Empresário", "Cartão de crédito", "Empréstimos", "Seguro", "Compras online", "Outros"];
+const EMO_T = {"Telefone":"📱","Aluguel":"🏠","Carro":"🚗","Empresário":"💼","Cartão de crédito":"💳","Empréstimos":"🏦","Seguro":"🛡️","Compras online":"🛒","Outros":"✨","Outras contas":"📦"};
 const CARTOES = {
   "Nubank": "#820ad1",
   "Neon": "#0891b2",
@@ -352,10 +462,11 @@ const CARTOES = {
   "C6": "#1f2937",
   "Banco do Brasil": "#a16207"
 };
+const FORMAS_PAG = { pix: "Pix", boleto: "Boleto", credito: "Crédito" };
+
 function nomeCat(k) { return CATS[k] || k; }
 function corCat(k) { return CORES[k] || "#64748b"; }
 function dotCat(k) { return `<span class="dot" style="background:${corCat(k)}"></span>`; }
-let diaSel = "";
 
 function mesCorrente() {
   const d = new Date();
@@ -381,20 +492,354 @@ function dadosIniciais() {
   };
 }
 
-let db = carregarDados();
+function normalizarDb(obj) {
+  const base = dadosIniciais();
+  if (!obj || typeof obj !== "object" || !obj.meses || typeof obj.meses !== "object") {
+    return base;
+  }
+  const merged = {
+    ...base,
+    ...obj,
+    saldo: Number(obj.saldo || 0),
+    reserva: Number(obj.reserva || 0),
+    resHist: Array.isArray(obj.resHist) ? obj.resHist : [],
+    cartoes: obj.cartoes && typeof obj.cartoes === "object" ? obj.cartoes : {},
+    plano: {
+      meta12: Number((obj.plano && obj.plano.meta12) || 0),
+      inicio: (obj.plano && obj.plano.inicio) || mesCorrente()
+    },
+    meses: {}
+  };
+  Object.entries(obj.meses).forEach(([chave, m]) => {
+    merged.meses[chave] = {
+      renda: Number((m && m.renda) || 0),
+      fixos: Array.isArray(m && m.fixos) ? m.fixos : [],
+      orc: { ...Object.fromEntries(Object.keys(CATS).map(k => [k, 0])), ...((m && m.orc) || {}) },
+      gastos: Array.isArray(m && m.gastos) ? m.gastos : [],
+      meta: Number((m && m.meta) || 0),
+      metaOk: Boolean(m && m.metaOk),
+      metaGuardada: Number((m && m.metaGuardada) || 0)
+    };
+  });
+  if (!Object.keys(merged.meses).length) {
+    merged.meses[mesCorrente()] = base.meses[mesCorrente()];
+  }
+  return merged;
+}
+
+let db = dadosIniciais();
 let mesAtual = mesCorrente();
 
-function carregarDados() {
-  try {
-    const salvo = localStorage.getItem(STORAGE_KEY);
-    if (salvo) return JSON.parse(salvo);
-  } catch (e) {}
-  return dadosIniciais();
+const PESOS = {mercado:.25,alimfora:.08,compras:.08,farmacia:.04,gasolina:.10,ifood:.08,lazer:.08,outros:.05,saude:.06,transporte:.07,assinaturas:.03,carro:.08};
+function nomesCartoes() {
+  const ex = (db.contas || []).filter(c => c.tipo !== "pix").map(c => c.nome);
+  return [...new Set([...Object.keys(CARTOES), ...ex])];
+}
+function contaDisp(c) {
+  const todos = Object.values(db.meses);
+  if (c.tipo === "credito") {
+    const usado = todos.reduce((s, m) => s + (m.fixos || []).filter(f => f.cartao === c.nome && !f.pago).reduce((a, f) => a + Number(f.valor || 0), 0), 0);
+    return { total: Number(c.limite || 0), usado };
+  }
+  const tot = Number(((db.saldos || {})[mesAtual] || {})[c.id] || 0);
+  const g = (db.meses[mesAtual].gastos || []).filter(x => x.forma === c.tipo && (c.tipo === "pix" || x.cartao === c.nome));
+  return { total: tot, usado: g.reduce((a, x) => a + Number(x.valor || 0), 0) };
+}
+function addConta() {
+  const tipo = document.getElementById("ctTipo").value;
+  const nome = document.getElementById("ctNome").value.trim() || (tipo === "pix" ? "Pix" : "Cartão");
+  const v = parseFloat(document.getElementById("ctValor").value) || 0;
+  db.contas = db.contas || []; db.saldos = db.saldos || {};
+  const id = "c" + Date.now();
+  db.contas.push({ id, tipo, nome, limite: tipo === "credito" ? v : 0 });
+  if (tipo !== "credito") { (db.saldos[mesAtual] = db.saldos[mesAtual] || {})[id] = v; }
+  document.getElementById("ctNome").value = ""; document.getElementById("ctValor").value = "";
+  salvarDados(); montarCartoes(); render();
+}
+function setConta(id, v) {
+  const c = db.contas.find(x => x.id === id); const n = parseFloat(v) || 0;
+  if (c.tipo === "credito") c.limite = n; else { db.saldos = db.saldos || {}; (db.saldos[mesAtual] = db.saldos[mesAtual] || {})[id] = n; }
+  salvarDados(); render();
+}
+function remConta(id) { db.contas = db.contas.filter(x => x.id !== id); salvarDados(); montarCartoes(); render(); }
+function renderContas() {
+  const el = document.getElementById("listaContas"); if (!el) return;
+  document.getElementById("ctLista").innerHTML = Object.keys(CARTOES).map(n => `<option value="${n}">`).join("");
+  const cores = { debito: "#2563eb", pix: "#0d9488" }, ic = { credito: "💳", debito: "🏧", pix: "⚡" }, nm = { credito: "Crédito", debito: "Débito", pix: "Pix" };
+  const lista = db.contas || [];
+  el.innerHTML = lista.length ? lista.map(c => {
+    const d = contaDisp(c), disp = d.total - d.usado, pct = d.total > 0 ? Math.min(100, d.usado / d.total * 100) : 0;
+    const cor = c.tipo === "credito" ? corCartao(c.nome) : cores[c.tipo];
+    return `<div class="card" style="background:${cor};color:#fff">
+      <div style="display:flex;justify-content:space-between;align-items:center"><b>${ic[c.tipo]} ${esc(c.nome)} · ${nm[c.tipo]}</b><button class="danger" onclick="remConta('${c.id}')">X</button></div>
+      <div style="opacity:.9;margin-top:8px;font-size:.85rem">${c.tipo === "credito" ? "Limite disponível" : "Disponível em " + fmtMes(mesAtual)}</div>
+      <div style="font-size:1.7rem;font-weight:800">${brl(disp)}</div>
+      <div class="bar" style="background:rgba(0,0,0,.25);margin:8px 0"><div style="width:${pct}%;background:#fff"></div></div>
+      <small>Usado ${brl(d.usado)} de ${brl(d.total)}</small>
+      <label style="color:#fff;margin-top:8px">${c.tipo === "credito" ? "Limite total (R$)" : "Saldo de " + fmtMes(mesAtual) + " (R$)"}</label>
+      <input type="number" step="0.01" value="${d.total}" onchange="setConta('${c.id}', this.value)"></div>`;
+  }).join("") : '<p style="color:#64748b;font-size:.9rem">Nenhum cartão ou conta cadastrado ainda.</p>';
+}
+function infoLimite() {
+  const el = document.getElementById("infoLimite"); if (!el) return;
+  const forma = document.getElementById("gastoForma").value;
+  let c = null;
+  if (forma === "pix") c = (db.contas || []).find(x => x.tipo === "pix");
+  else { const n = cartaoEscolhido(); c = (db.contas || []).find(x => x.tipo === forma && x.nome === n); }
+  if (!c) { el.classList.add("hidden"); return; }
+  const d = contaDisp(c);
+  el.textContent = (c.tipo === "credito" ? "Limite disponível em " : "Saldo disponível em ") + c.nome + ": " + brl(d.total - d.usado);
+  el.classList.remove("hidden");
+}
+function orcExtra() {
+  Object.keys(CATS).forEach(k => {
+    const i = document.getElementById("orc_" + k), o = document.getElementById("orcsem_" + k);
+    if (i && o) o.textContent = "≈ " + brl((parseFloat(i.value) || 0) / 4.33) + " por semana";
+  });
+}
+const _render0 = render;
+render = function () { _render0(); renderContas(); orcExtra(); infoLimite(); };
+Object.assign(window, { addConta, setConta, remConta, orcExtra });
+
+
+function cacheKey(uid) {
+  return `minhas_financas_cache_${uid}`;
 }
 
-function salvarDados() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch (e) {}
+function lerCacheLocal(uid) {
+  try {
+    const raw = localStorage.getItem(cacheKey(uid));
+    if (raw) return normalizarDb(JSON.parse(raw));
+  } catch (e) {}
+  return null;
 }
+
+function escreverCacheLocal(uid, dados) {
+  try {
+    localStorage.setItem(cacheKey(uid), JSON.stringify(dados));
+  } catch (e) {}
+}
+
+function limparCachesAntigos() {
+  try {
+    localStorage.removeItem("minhas_financas_modelo_v1");
+    Object.keys(localStorage).forEach(k => {
+      if (k.startsWith("minhas_financas_cache_")) localStorage.removeItem(k);
+    });
+  } catch (e) {}
+}
+
+async function salvarDados() {
+  if (!currentUser) return;
+  const uid = currentUser.uid;
+  escreverCacheLocal(uid, db);
+  try {
+    await setDoc(doc(firestore, "usuarios", uid, "dados", "principal"), {
+      dados: db,
+      atualizadoEm: new Date().toISOString()
+    });
+  } catch (e) {
+    aviso("Não foi possível sincronizar agora. Verifique a conexão.");
+  }
+}
+
+async function carregarDadosUsuario(user) {
+  const uid = user.uid;
+  const local = lerCacheLocal(uid);
+  if (local) {
+    db = local;
+    mesAtual = mesCorrente();
+    render();
+  }
+  try {
+    const snap = await getDoc(doc(firestore, "usuarios", uid, "dados", "principal"));
+    if (snap.exists() && snap.data() && snap.data().dados) {
+      db = normalizarDb(snap.data().dados);
+      escreverCacheLocal(uid, db);
+    } else if (!local) {
+      db = dadosIniciais();
+      await salvarDados();
+    }
+  } catch (e) {
+    if (!local) db = dadosIniciais();
+    aviso("Aviso: falha ao ler dados da nuvem.");
+  }
+  mesAtual = Object.keys(db.meses).includes(mesCorrente())
+    ? mesCorrente()
+    : Object.keys(db.meses).sort().slice(-1)[0];
+  render();
+}
+
+const ADMIN_EMAIL = "lurodrigues98@hotmail.com";
+let authMode = "login";
+let ignorarAuthChange = false;
+
+function $(id) { return document.getElementById(id); }
+
+function traduzirErroAuth(err) {
+  const code = (err && err.code) || "";
+  if (err && err.msg) return err.msg;
+  if (code === "auth/invalid-email") return "Digite um e-mail válido.";
+  if (code === "auth/missing-password") return "Digite sua senha.";
+  if (code === "auth/invalid-credential" || code === "auth/user-not-found" || code === "auth/wrong-password") {
+    return "E-mail ou senha incorretos.";
+  }
+  if (code === "auth/email-already-in-use") return "Esse e-mail já tem conta. Use Entrar ou Redefinir senha.";
+  if (code === "auth/weak-password") return "Senha fraca. Use no mínimo 6 caracteres.";
+  if (code === "auth/too-many-requests") return "Muitas tentativas. Aguarde alguns minutos e tente novamente.";
+  if (code === "permission-denied" || code === "firestore/permission-denied") return "Não foi possível verificar a liberação. Tente de novo.";
+  return "Não foi possível concluir. Confira seus dados e a conexão.";
+}
+
+async function emailLiberado(email) {
+  email = (email || "").toLowerCase();
+  if (email === ADMIN_EMAIL) return true;
+  const s = await getDoc(doc(firestore, "liberados", email));
+  return s.exists();
+}
+
+function setAuthMode(modo) {
+  authMode = modo;
+  $("authErro").textContent = "";
+  $("authSucesso").textContent = "";
+  $("modeLogin").classList.toggle("active", modo === "login");
+  $("modeCadastro").classList.toggle("active", modo === "cadastro");
+  $("modeReset").classList.toggle("active", modo === "reset");
+  $("boxAuthSenha").classList.toggle("hidden", modo === "reset");
+  $("boxAuthSenha2").classList.toggle("hidden", modo !== "cadastro");
+  $("authSenha").autocomplete = modo === "cadastro" ? "new-password" : "current-password";
+  const titulos = { login: "Entrar na sua conta", cadastro: "Criar sua conta", reset: "Redefinir senha" };
+  const descs = {
+    login: "Use o seu e-mail liberado e senha.",
+    cadastro: "Use o e-mail que foi liberado para você e crie a sua senha.",
+    reset: "Digite seu e-mail. Enviaremos um link para criar uma nova senha."
+  };
+  const botoes = { login: "Entrar", cadastro: "Criar conta", reset: "Enviar link" };
+  $("authTitle").textContent = titulos[modo];
+  $("authDesc").textContent = descs[modo];
+  $("btnAuthSubmit").textContent = botoes[modo];
+}
+
+async function enviarAuth() {
+  const email = $("authEmail").value.trim().toLowerCase();
+  const senha = $("authSenha").value;
+  const senha2 = $("authSenha2").value;
+  const errEl = $("authErro");
+  const okEl = $("authSucesso");
+  errEl.textContent = "";
+  okEl.textContent = "";
+  if (!email) {
+    errEl.textContent = "Digite o e-mail.";
+    return;
+  }
+  const btn = $("btnAuthSubmit");
+  btn.disabled = true;
+  try {
+    if (authMode === "reset") {
+      await sendPasswordResetEmail(auth, email);
+      okEl.textContent = "Se esse e-mail tiver conta, enviamos o link. Veja também o spam.";
+      return;
+    }
+    if (!senha) throw { msg: "Digite sua senha." };
+    if (authMode === "cadastro") {
+      if (senha.length < 6) throw { msg: "A senha precisa ter no mínimo 6 caracteres." };
+      if (senha !== senha2) throw { msg: "As senhas não conferem." };
+      let ok = false;
+      try { ok = await emailLiberado(email); } catch (e) { throw { msg: "Não foi possível verificar a liberação. Tente de novo." }; }
+      if (!ok) throw { msg: "Esse e-mail ainda não foi liberado. Fale com o administrador." };
+      await setPersistence(auth, browserLocalPersistence);
+      await createUserWithEmailAndPassword(auth, email, senha);
+      aviso("Conta criada!");
+    } else {
+      await setPersistence(auth, browserLocalPersistence);
+      await signInWithEmailAndPassword(auth, email, senha);
+      aviso("Login realizado!");
+    }
+  } catch (e) {
+    errEl.textContent = traduzirErroAuth(e);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function listarLiberados() {
+  try {
+    const snap = await getDocs(collection(firestore, "liberados"));
+    const emails = snap.docs.map(d => d.id).sort();
+    $("admLista").innerHTML = emails.length
+      ? emails.map(e => `<div class="item"><span>${esc(e)}</span><button type="button" class="danger" data-email="${esc(e)}" onclick="removerLiberado(this.dataset.email)">Remover</button></div>`).join("")
+      : '<p style="font-size:.84rem;color:#64748b">Nenhum e-mail liberado ainda.</p>';
+  } catch (e) {
+    $("admLista").innerHTML = '<p style="font-size:.84rem;color:#dc2626">Não foi possível carregar a lista.</p>';
+  }
+}
+
+async function liberarEmail() {
+  const e = $("admEmail").value.trim().toLowerCase();
+  if (!e || !e.includes("@")) { aviso("Digite um e-mail válido."); return; }
+  try {
+    await setDoc(doc(firestore, "liberados", e), { ativo: true, em: new Date().toISOString() });
+    $("admEmail").value = "";
+    aviso("E-mail liberado!");
+    listarLiberados();
+  } catch (err) {
+    aviso("Não foi possível liberar. Só o administrador pode.");
+  }
+}
+
+async function removerLiberado(e) {
+  try {
+    await deleteDoc(doc(firestore, "liberados", e));
+    aviso("Acesso removido.");
+    listarLiberados();
+  } catch (err) {
+    aviso("Não foi possível remover.");
+  }
+}
+
+function mostrarAdmin(user) {
+  const eh = !!(user && user.email && user.email.toLowerCase() === ADMIN_EMAIL);
+  $("admBox").classList.toggle("hidden", !eh);
+  if (eh) listarLiberados();
+}
+
+async function sairConta() {
+  try {
+    await signOut(auth);
+    aviso("Você saiu da conta.");
+  } catch (e) {
+    aviso("Erro ao sair.");
+  }
+}
+
+onAuthStateChanged(auth, async (user) => {
+  currentUser = user || null;
+  const authCard = document.getElementById("authCard");
+  const appContent = document.getElementById("appContent");
+  if (currentUser) {
+    let liberado = false;
+    try { liberado = await emailLiberado(currentUser.email); } catch (e) { liberado = false; }
+    if (!liberado) {
+      try { await signOut(auth); } catch (e) {}
+      aviso("Este e-mail não está liberado.");
+      $("authErro").textContent = "Este e-mail não está liberado. Fale com o administrador.";
+      return;
+    }
+    authCard.classList.add("hidden");
+    appContent.classList.remove("hidden");
+    document.getElementById("lblUsuarioEmail").textContent = currentUser.email || "Conta ativa";
+    mostrarAdmin(currentUser);
+    await carregarDadosUsuario(currentUser);
+  } else {
+    mostrarAdmin(null);
+    db = dadosIniciais();
+    pagandoIdx = null;
+    removendoIdx = null;
+    diaSel = "";
+    authCard.classList.remove("hidden");
+    appContent.classList.add("hidden");
+  }
+});
 
 function esc(t) {
   return String(t).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -420,7 +865,7 @@ function brl(v) {
 }
 
 function setTab(tab) {
-  ["resumo", "fixos", "guardado", "backup"].forEach(t => {
+  ["resumo", "fixos", "guardado", "backup", "contas"].forEach(t => {
     document.getElementById("tab" + t.charAt(0).toUpperCase() + t.slice(1)).classList.toggle("hidden", t !== tab);
     document.getElementById("btnTab" + t.charAt(0).toUpperCase() + t.slice(1)).classList.toggle("active", t === tab);
   });
@@ -456,6 +901,7 @@ function calcularAcumuladoAte(alvo) {
 function render() {
   popularMeses();
   const info = db.meses[mesAtual];
+  if (!info) return;
   const calc = calcularAcumuladoAte(mesAtual);
 
   document.getElementById("lblSaldoBase").textContent = brl(db.saldo);
@@ -483,10 +929,10 @@ function render() {
   document.getElementById("inpReservaBase").value = db.reserva;
 
   Object.keys(CATS).forEach(cat => {
-    document.getElementById("orc_" + cat).value = (info.orc && info.orc[cat]) || 0;
+    const el = document.getElementById("orc_" + cat);
+    if (el) el.value = (info.orc && info.orc[cat]) || 0;
   });
 
-  // Barras de orçamento
   const cats = CATS;
   let barsHtml = "";
   Object.entries(cats).forEach(([k, nome]) => {
@@ -502,7 +948,6 @@ function render() {
   });
   document.getElementById("orcBars").innerHTML = barsHtml;
 
-  // Lista de gastos
   const gastos = info.gastos || [];
   document.getElementById("listaGastos").innerHTML = gastos.length
     ? gastos.map((g, i) => `
@@ -515,7 +960,6 @@ function render() {
       </div>`).join("")
     : '<p style="color:#64748b;font-size:.88rem;margin:0">Nenhum gasto variável lançado neste mês.</p>';
 
-  // Lista de fixos
   document.getElementById("totalFixosLbl").textContent = brl(calc.fixos);
   const totalPago = (info.fixos || []).filter(f => f.pago).reduce((s, x) => s + Number(x.valor || 0), 0);
   const porForma = { pix: 0, boleto: 0, credito: 0 };
@@ -566,7 +1010,7 @@ function htmlFixos(info) {
     const tot = idxs.reduce((s, i) => s + Number(fixos[i].valor || 0), 0);
     return `
       <div style="display:flex;justify-content:space-between;align-items:center;margin:14px 0 4px;padding-bottom:4px;border-bottom:2px solid #e2e8f0;font-weight:800;color:#334155">
-        <span>${t}</span><span>${brl(tot)}</span>
+        <span>${EMO_T[t] || ""} ${t}</span><span>${brl(tot)}</span>
       </div>
       ${idxs.map(i => htmlItemFixo(fixos[i], i)).join("")}`;
   }).join("");
@@ -617,11 +1061,11 @@ function salvarVira() {
 function montarCartoes() {
   document.getElementById("gastoCartao").innerHTML =
     '<option value="">Selecione o cartão</option>' +
-    Object.keys(CARTOES).map(n => `<option value="${n}">${n}</option>`).join("") +
+    nomesCartoes().map(n => `<option value="${n}">${n}</option>`).join("") +
     '<option value="__outro__">Outro (digitar)</option>';
   document.getElementById("fixoTipo").innerHTML =
     '<option value="">Tipo da conta</option>' +
-    TIPOS_FIXO.map(t => `<option value="${t}">${t}</option>`).join("");
+    TIPOS_FIXO.map(t => `<option value="${t}">${EMO_T[t] || ""} ${t}</option>`).join("");
   document.getElementById("fixoCartao").innerHTML =
     '<option value="">Selecione o banco</option>' +
     Object.keys(CARTOES).map(n => `<option value="${n}">${n}</option>`).join("");
@@ -670,6 +1114,7 @@ function atualizarCredito() {
     if (n > 1) t += " · última parcela em " + fmtMes(somaMes(f.mes, n - 1));
     info.textContent = t + ".";
   }
+  infoLimite();
 }
 
 function garantirMes(chave, base) {
@@ -803,10 +1248,6 @@ function addFixo() {
   render();
 }
 
-let pagandoIdx = null;
-let pagandoMes = "";
-const FORMAS_PAG = { pix: "Pix", boleto: "Boleto", credito: "Crédito" };
-
 function togglePago(idx) {
   const f = db.meses[mesAtual].fixos[idx];
   if (f.pago) {
@@ -831,9 +1272,6 @@ function confirmarPagamento(idx, forma) {
   salvarDados();
   render();
 }
-
-let removendoIdx = null;
-let removendoMes = "";
 
 function remFixo(idx) {
   const f = db.meses[mesAtual].fixos[idx];
@@ -994,7 +1432,7 @@ function escolherCat(k) {
 function montarCategorias() {
   montarChips();
   montarCartoes();
-  document.getElementById("orcInputs").innerHTML = Object.entries(CATS).map(([k, n]) => `<div><label>${dotCat(k)}${n}</label><input type="number" step="0.01" id="orc_${k}" onchange="salvarOrc()"></div>`).join("");
+  document.getElementById("orcInputs").innerHTML = Object.entries(CATS).map(([k, n]) => `<div><label>${dotCat(k)}${n}</label><input type="number" step="0.01" id="orc_${k}" oninput="orcExtra()" onchange="salvarOrc()"><small id="orcsem_${k}" style="color:#64748b"></small></div>`).join("");
 }
 
 function salvarOrc() {
@@ -1012,7 +1450,6 @@ function salvarBase() {
   render();
 }
 
-let toastTimer;
 function aviso(msg) {
   const t = document.getElementById("toast");
   t.textContent = msg;
@@ -1062,8 +1499,6 @@ function mesesDoPlano(inicio) {
   }
   return out;
 }
-
-let sugestaoMes = 0;
 
 function renderResumoMes(info) {
   const calc = calcularAcumuladoAte(mesAtual);
@@ -1183,23 +1618,26 @@ function exportarDados() {
   const txt = JSON.stringify(db);
   document.getElementById("backupArea").value = txt;
   if (navigator.clipboard) navigator.clipboard.writeText(txt).catch(() => {});
+  aviso("Backup JSON exportado.");
 }
 
 function importarDados() {
   try {
     const obj = JSON.parse(document.getElementById("backupArea").value);
     if (obj && obj.meses) {
-      db = obj;
+      db = normalizarDb(obj);
+      mesAtual = Object.keys(db.meses).sort().slice(-1)[0];
       salvarDados();
       render();
       aviso("Backup importado com sucesso!");
+    } else {
+      aviso("JSON sem estrutura de meses válida.");
     }
   } catch (e) {
     aviso("JSON inválido. Confira o texto colado.");
   }
 }
 
-let resetArmado = false;
 function resetarPadrao() {
   const btn = document.querySelector("button.danger[onclick='resetarPadrao()']");
   if (!resetArmado) {
@@ -1217,6 +1655,41 @@ function resetarPadrao() {
   aviso("Tudo zerado.");
 }
 
+Object.assign(window, {
+  enviarAuth,
+  setAuthMode,
+  liberarEmail,
+  removerLiberado,
+  sairConta,
+  setTab,
+  novoMes,
+  atualizarCredito,
+  onCartaoChange,
+  salvarVira,
+  addGasto,
+  remGasto,
+  remGastoEm,
+  salvarRendaMeta,
+  usarSugestao,
+  toggleMetaOk,
+  salvarOrc,
+  onFixoTipo,
+  onFixoRepete,
+  addFixo,
+  togglePago,
+  confirmarPagamento,
+  remFixo,
+  removerRepetida,
+  salvarPlano,
+  salvarBase,
+  exportarDados,
+  importarDados,
+  resetarPadrao,
+  selecionarDia,
+  escolherCat
+});
+
+limparCachesAntigos();
 montarCategorias();
 document.getElementById("gastoData").value = hojeISO();
 render();
