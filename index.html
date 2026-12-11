@@ -1693,6 +1693,62 @@ limparCachesAntigos();
 montarCategorias();
 document.getElementById("gastoData").value = hojeISO();
 render();
+
+// ===== Assistente IA =====
+const IA_URL = "https://financaz-ia.lurodrigues98souza.workers.dev"; // endereço do Worker
+(function () {
+  const css = document.createElement("style");
+  css.textContent = `#iaBtn{position:fixed;right:14px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:50;width:56px;height:56px;border-radius:50%;border:0;background:#4f46e5;color:#fff;font-size:26px;box-shadow:0 4px 14px #4f46e566;display:none}
+#iaBox{position:fixed;left:0;right:0;bottom:0;top:12%;z-index:60;background:#fff;border-radius:22px 22px 0 0;box-shadow:0 -6px 24px #0003;display:none;flex-direction:column;padding-bottom:env(safe-area-inset-bottom,0px)}
+#iaBox header{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;font-weight:800;color:#1e293b;border-bottom:1px solid #e2e8f0}
+#iaMsgs{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+.iaM{max-width:88%;padding:10px 12px;border-radius:14px;white-space:pre-wrap;font-size:.95rem;line-height:1.35}
+.iaU{align-self:flex-end;background:#4f46e5;color:#fff}.iaA{align-self:flex-start;background:#eef2ff;color:#1e293b}
+#iaBar{display:flex;gap:6px;padding:10px;border-top:1px solid #e2e8f0}
+#iaBar input[type=text]{flex:1;min-width:0}#iaBar button{width:auto;padding:0 12px}`;
+  document.head.appendChild(css);
+  const w = document.createElement("div");
+  w.innerHTML = `<button id="iaBtn" aria-label="Assistente IA">🤖</button>
+<div id="iaBox"><header><span>🤖 Assistente do app</span><button class="danger" id="iaX" style="width:auto">Fechar</button></header>
+<div id="iaMsgs"><div class="iaM iaA">Oi! Pergunte sobre seus gastos, fixos, cartões ou orçamento. Também pode mandar a foto de uma nota ou fatura.</div></div>
+<div id="iaPrev" style="padding:0 12px;font-size:.8rem;color:#4f46e5"></div>
+<div id="iaBar"><button id="iaCam" title="Foto">📷</button><input type="file" id="iaFile" accept="image/*" capture="environment" style="display:none"><input type="text" id="iaQ" placeholder="Sua dúvida..."><button id="iaSend">Enviar</button></div></div>`;
+  document.body.appendChild(w);
+  const $ = i => document.getElementById(i);
+  let img = null;
+  setInterval(() => { $("iaBtn").style.display = currentUser ? "block" : "none"; }, 800);
+  $("iaBtn").onclick = () => { $("iaBox").style.display = "flex"; };
+  $("iaX").onclick = () => { $("iaBox").style.display = "none"; };
+  $("iaCam").onclick = () => $("iaFile").click();
+  $("iaFile").onchange = e => {
+    const f = e.target.files[0]; if (!f) return;
+    const im = new Image(); im.onload = () => {
+      const s = Math.min(1, 1024 / Math.max(im.width, im.height)), c = document.createElement("canvas");
+      c.width = im.width * s; c.height = im.height * s; c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+      img = c.toDataURL("image/jpeg", 0.7).split(",")[1]; $("iaPrev").textContent = "📎 Foto anexada";
+    }; im.src = URL.createObjectURL(f); e.target.value = "";
+  };
+  function ctx() {
+    const info = db.meses[mesAtual] || {};
+    const contas = (db.contas || []).map(c => { const d = contaDisp(c); return { nome: c.nome, tipo: c.tipo, total: d.total, usado: d.usado, disponivel: d.total - d.usado }; });
+    const naoPagos = {};
+    Object.entries(db.meses).forEach(([m, mm]) => (mm.fixos || []).forEach(f => { if (f.cartao && !f.pago) (naoPagos[f.cartao] = naoPagos[f.cartao] || []).push({ mes: m, ...f }); }));
+    return JSON.stringify({ mesAtual, mes: info, reserva: db.reserva, plano: db.plano, contas, fixosNaoPagosPorCartao: naoPagos });
+  }
+  function add(t, c) { const d = document.createElement("div"); d.className = "iaM " + c; d.textContent = t; $("iaMsgs").appendChild(d); $("iaMsgs").scrollTop = 1e9; return d; }
+  async function enviar() {
+    const q = $("iaQ").value.trim(); if (!q) return;
+    if (!IA_URL) { add("A IA ainda não foi configurada (falta o endereço do Worker).", "iaA"); return; }
+    add(q + (img ? " 📎" : ""), "iaU"); $("iaQ").value = ""; const w = add("Pensando...", "iaA");
+    try {
+      const token = await currentUser.getIdToken();
+      const r = await fetch(IA_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, pergunta: q, contexto: ctx(), imagem: img }) });
+      const j = await r.json(); w.textContent = j.resposta || j.erro || "Não consegui responder.";
+    } catch (e) { w.textContent = "Sem conexão com a IA."; }
+    img = null; $("iaPrev").textContent = "";
+  }
+  $("iaSend").onclick = enviar; $("iaQ").onkeydown = e => { if (e.key === "Enter") enviar(); };
+})();
 </script>
 </body>
 </html>
