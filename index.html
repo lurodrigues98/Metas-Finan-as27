@@ -1717,21 +1717,43 @@ const IA_URL = "https://financaz-ia.lurodrigues98souza.workers.dev"; // endereç
 <div id="iaMsgs"><div class="iaM iaA">Oi! Pergunte sobre seus gastos, fixos, cartões ou orçamento. Também pode mandar a foto de uma nota ou fatura.</div></div>
 <div id="iaQuick"><button type="button" data-q="Por que o limite disponível dos meus cartões de crédito não bate? Mostre a conta, cartão por cartão.">💳 Limite não bate</button><button type="button" data-q="Quanto ainda posso gastar esta semana, considerando meu orçamento e o que já gastei neste mês?">📅 Gasto da semana</button><button type="button" data-q="Faça um resumo curto do mês: renda, contas fixas, gastos variáveis e quanto sobra.">📊 Resumo do mês</button><button type="button" data-q="Quais contas fixas ainda não foram pagas neste mês?">🧾 Fixos a pagar</button></div>
 <div id="iaPrev" style="padding:0 12px;font-size:.8rem;color:#4f46e5"></div>
-<div id="iaBar"><button id="iaCam" title="Foto">📷</button><input type="file" id="iaFile" accept="image/*" style="display:none"><input type="text" id="iaQ" placeholder="Sua dúvida..."><button id="iaSend">Enviar</button></div></div>`;
+<div id="iaBar"><button id="iaCam" title="Foto">📷</button><input type="file" id="iaFile" accept="image/*" multiple style="display:none"><input type="text" id="iaQ" placeholder="Sua dúvida..."><button id="iaSend">Enviar</button></div></div>`;
   document.body.appendChild(w);
   const $ = i => document.getElementById(i);
-  let img = null;
+  let imgs = [];
+  const MAXF = 4;
   setInterval(() => { $("iaBtn").style.display = currentUser ? "block" : "none"; }, 800);
   $("iaBtn").onclick = () => { $("iaBox").style.display = "flex"; };
   $("iaX").onclick = () => { $("iaBox").style.display = "none"; };
   $("iaCam").onclick = () => $("iaFile").click();
-  $("iaFile").onchange = e => {
-    const f = e.target.files[0]; if (!f) return;
-    const im = new Image(); im.onload = () => {
-      const s = Math.min(1, 1024 / Math.max(im.width, im.height)), c = document.createElement("canvas");
-      c.width = im.width * s; c.height = im.height * s; c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
-      img = c.toDataURL("image/jpeg", 0.7).split(",")[1]; $("iaPrev").textContent = "📎 Foto anexada";
-    }; im.src = URL.createObjectURL(f); e.target.value = "";
+  function prev() {
+    $("iaPrev").innerHTML = imgs.length ? "📎 " + imgs.length + " foto(s) anexada(s) (máx. " + MAXF + "). Escreva sua dúvida ou toque em Enviar. <a href='#' id='iaDel' style='color:#dc2626'>Remover todas</a>" : "";
+    if (imgs.length) $("iaDel").onclick = ev => { ev.preventDefault(); imgs = []; prev(); };
+  }
+  function lerFoto(f) {
+    return new Promise(res => {
+      const im = new Image(), url = URL.createObjectURL(f);
+      im.onload = () => {
+        const s = Math.min(1, 1024 / Math.max(im.width, im.height)), c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(im.width * s)); c.height = Math.max(1, Math.round(im.height * s));
+        c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url); res(c.toDataURL("image/jpeg", 0.7).split(",")[1]);
+      };
+      im.onerror = () => { URL.revokeObjectURL(url); res(null); };
+      im.src = url;
+    });
+  }
+  $("iaFile").onchange = async e => {
+    const fs = Array.from(e.target.files || []); e.target.value = "";
+    if (!fs.length) return;
+    $("iaPrev").textContent = "Carregando a(s) foto(s)...";
+    let falhou = 0, excedeu = false;
+    for (const f of fs) {
+      if (imgs.length >= MAXF) { excedeu = true; break; }
+      const d = await lerFoto(f); if (d) imgs.push(d); else falhou++;
+    }
+    prev();
+    if (falhou || excedeu) $("iaPrev").innerHTML += "<br>" + (excedeu ? "Limite de " + MAXF + " fotos por pergunta. " : "") + (falhou ? falhou + " foto(s) não abriram." : "");
   };
   function ctx() {
     const info = db.meses[mesAtual] || {};
@@ -1756,22 +1778,22 @@ const IA_URL = "https://financaz-ia.lurodrigues98souza.workers.dev"; // endereç
   }
   function add(t, c) { const d = document.createElement("div"); d.className = "iaM " + c; d.textContent = t; $("iaMsgs").appendChild(d); $("iaMsgs").scrollTop = 1e9; return d; }
   async function enviar() {
-    const q = $("iaQ").value.trim(); if (!q) return;
+    let q = $("iaQ").value.trim(); if (!q && imgs.length) q = "Leia as imagens e compare os valores com os dados do app. Diga se batem e o que difere."; if (!q) return;
     if (!IA_URL) { add("A IA ainda não foi configurada (falta o endereço do Worker).", "iaA"); return; }
-    add(q + (img ? " 📎" : ""), "iaU"); $("iaQ").value = ""; const w = add("Pensando...", "iaA");
+    add(q + (imgs.length ? " 📎" + imgs.length : ""), "iaU"); $("iaQ").value = ""; const w = add("Pensando...", "iaA");
     try {
       const token = await currentUser.getIdToken();
-      const r = await fetch(IA_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, pergunta: q, contexto: ctx(), imagem: img }) });
+      const r = await fetch(IA_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, pergunta: q, contexto: ctx(), imagens: imgs }) });
       const j = await r.json(); w.innerHTML = md(j.resposta || j.erro || "Não consegui responder.");
     } catch (e) { w.textContent = "Sem conexão com a IA."; }
-    img = null; $("iaPrev").textContent = "";
+    imgs = []; prev();
   }
   document.querySelectorAll("#iaQuick button").forEach(b => b.onclick = () => { $("iaQ").value = b.dataset.q; enviar(); });
   $("iaSend").onclick = enviar; $("iaQ").onkeydown = e => { if (e.key === "Enter") enviar(); };
 })();
 
 // ===== Atualização automática =====
-const APP_VER = "2026-12-11-1";
+const APP_VER = "2026-12-11-3";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
