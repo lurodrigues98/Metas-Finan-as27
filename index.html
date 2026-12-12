@@ -446,6 +446,12 @@
     </div>
 
     <div id="tabBackup" class="hidden">
+      <div class="card" id="msgBox">
+        <h2>Dúvidas ou sugestões</h2>
+        <p style="font-size:.84rem;color:#475569;margin:-4px 0 10px">Escreva sua dúvida ou ideia para melhorar o app. A mensagem chega direto para o administrador.</p>
+        <textarea id="msgTexto" maxlength="500" rows="4" placeholder="Escreva aqui (até 500 letras)" style="width:100%;box-sizing:border-box;font:inherit;padding:10px;border:1px solid #cbd5e1;border-radius:12px"></textarea>
+        <div class="row" style="margin-top:8px"><small id="msgCont" style="color:#64748b">0/500</small><button type="button" style="max-width:130px" onclick="enviarMsg()">Enviar</button></div>
+      </div>
       <div class="card hidden" id="admBox">
         <h2>Liberar acessos</h2>
         <p style="font-size:.84rem;color:#475569;margin:-4px 0 10px">Digite o e-mail da pessoa e toque em Liberar. Ela vai em "Criar conta" e define a própria senha.</p>
@@ -457,6 +463,8 @@
           <select id="admVal"><option value="12">12 meses</option><option value="6">6 meses</option><option value="3">3 meses</option><option value="1">1 mês</option><option value="0">Sem validade</option></select></div>
         <div class="row"><input type="number" step="0.01" id="admValor" placeholder="Valor cobrado (R$)"><label style="display:flex;gap:6px;align-items:center;margin:0;white-space:nowrap"><input type="checkbox" id="admPago" style="width:auto"> Já pagou</label></div>
         <div id="admLista"></div>
+        <h2 style="margin-top:18px">Mensagens recebidas <span id="msgBadge" class="hidden" style="background:#dc2626;color:#fff;border-radius:99px;padding:2px 9px;font-size:.8rem;vertical-align:middle"></span></h2>
+        <div id="msgLista"></div>
         <div id="vendasBox"></div>
       </div>
 
@@ -537,7 +545,10 @@ import {
   setDoc,
   deleteDoc,
   collection,
-  getDocs
+  getDocs,
+  query,
+  orderBy,
+  limit
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -1105,10 +1116,42 @@ async function removerLiberado(e) {
   }
 }
 
+// ---- Dúvidas e sugestões ----
+function msgContar() { const t = $("msgTexto"); if (t) $("msgCont").textContent = t.value.length + "/500"; }
+document.addEventListener("input", e => { if (e.target && e.target.id === "msgTexto") msgContar(); });
+async function enviarMsg() {
+  const t = $("msgTexto").value.trim();
+  if (t.length < 3) { aviso("Escreva sua mensagem."); return; }
+  if (!currentUser) { aviso("Entre na sua conta primeiro."); return; }
+  let hist = [];
+  try { hist = JSON.parse(localStorage.getItem("msgHist") || "[]").filter(x => Date.now() - x < 86400000); } catch (e) {}
+  if (hist.length >= 5) { aviso("Você já enviou 5 mensagens hoje. Tente amanhã."); return; }
+  if (hist.length && Date.now() - hist[hist.length - 1] < 60000) { aviso("Aguarde um minuto para enviar outra."); return; }
+  try {
+    await setDoc(doc(collection(firestore, "mensagens")), { email: (currentUser.email || "").toLowerCase(), texto: t.slice(0, 500), em: new Date().toISOString(), lido: false });
+    hist.push(Date.now());
+    try { localStorage.setItem("msgHist", JSON.stringify(hist)); } catch (e) {}
+    $("msgTexto").value = ""; msgContar();
+    aviso("Mensagem enviada. Obrigado!");
+  } catch (e) { aviso("Não foi possível enviar agora. Tente de novo."); }
+}
+async function listarMsgs(avisar) {
+  try {
+    const snap = await getDocs(query(collection(firestore, "mensagens"), orderBy("em", "desc"), limit(50)));
+    const L = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const novas = L.filter(m => !m.lido).length;
+    const bd = $("msgBadge"); bd.textContent = novas; bd.classList.toggle("hidden", !novas);
+    $("msgLista").innerHTML = L.length ? L.map(m => '<div class="item" style="flex-direction:column;align-items:stretch;gap:6px;' + (m.lido ? "opacity:.65" : "border-left:4px solid #dc2626;padding-left:8px") + '"><div style="font-size:.78rem;color:#64748b">' + esc(m.email || "") + ' · ' + esc(String(m.em || "").slice(0, 16).replace("T", " ")) + (m.lido ? "" : ' · <b style="color:#dc2626">nova</b>') + '</div><div style="white-space:pre-wrap">' + esc(m.texto || "") + '</div><div style="display:flex;gap:8px">' + (m.lido ? "" : '<button type="button" class="sec" style="padding:5px 10px;font-size:.8rem" onclick="marcarMsg(\'' + m.id + '\')">Marcar como lida</button>') + '<button type="button" class="danger" style="padding:5px 10px;font-size:.8rem" onclick="apagarMsg(\'' + m.id + '\')">Apagar</button></div></div>').join("") : '<p style="font-size:.84rem;color:#64748b">Nenhuma mensagem ainda.</p>';
+    if (avisar && novas) aviso("Você tem " + novas + (novas === 1 ? " mensagem nova" : " mensagens novas") + " em Backup & Ajustes.");
+  } catch (e) { $("msgLista").innerHTML = '<p style="font-size:.84rem;color:#dc2626">Não foi possível carregar as mensagens. Confira as regras do Firestore.</p>'; }
+}
+async function marcarMsg(id) { try { await setDoc(doc(firestore, "mensagens", id), { lido: true }, { merge: true }); listarMsgs(false); } catch (e) { aviso("Não foi possível marcar."); } }
+async function apagarMsg(id) { if (!confirm("Apagar esta mensagem?")) return; try { await deleteDoc(doc(firestore, "mensagens", id)); listarMsgs(false); } catch (e) { aviso("Não foi possível apagar."); } }
+
 function mostrarAdmin(user) {
   const eh = !!(user && user.email && user.email.toLowerCase() === ADMIN_EMAIL);
   $("admBox").classList.toggle("hidden", !eh);
-  if (eh) listarLiberados();
+  if (eh) { listarLiberados(); listarMsgs(true); }
 }
 
 async function sairConta() {
@@ -1988,6 +2031,7 @@ Object.assign(window, {
   enviarAuth,
   setAuthMode,
   liberarEmail,
+  enviarMsg, marcarMsg, apagarMsg,
   removerLiberado,
   sairConta,
   setTab,
@@ -3090,7 +3134,7 @@ Object.assign(window, { addVenda, pagarVenda, remVenda, registrarVenda });
 })();
 
 // ===== Atualização automática =====
-const APP_VER = "2026-12-12-21";
+const APP_VER = "2026-12-12-22";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
