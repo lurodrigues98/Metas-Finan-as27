@@ -469,7 +469,7 @@
           <button type="button" style="max-width:110px" onclick="liberarEmail()">Liberar</button>
         </div>
         <div class="row"><label for="admVal" style="margin:0;white-space:nowrap">Acesso por</label>
-          <select id="admVal"><option value="12">12 meses</option><option value="6">6 meses</option><option value="3">3 meses</option><option value="1">1 mês</option><option value="0">Sem validade</option></select></div>
+          <select id="admVal"><option value="-2">Teste de 2 dias</option><option value="12">12 meses</option><option value="6">6 meses</option><option value="3">3 meses</option><option value="1">1 mês</option><option value="0">Sem validade</option></select></div>
         <div class="row"><input type="number" step="0.01" id="admValor" placeholder="Valor cobrado (R$)"><label style="display:flex;gap:6px;align-items:center;margin:0;white-space:nowrap"><input type="checkbox" id="admPago" style="width:auto"> Já pagou</label></div>
         <div id="admLista"></div>
         <h2 style="margin-top:18px">Mensagens recebidas <span id="msgBadge" class="hidden" style="background:#dc2626;color:#fff;border-radius:99px;padding:2px 9px;font-size:.8rem;vertical-align:middle"></span></h2>
@@ -2710,13 +2710,14 @@ liberarEmail = async function () {
   if (!e || !e.includes("@")) { aviso("Digite um e-mail válido."); return; }
   const n = parseInt($("admVal").value, 10) || 0;
   const dados = { ativo: true, em: new Date().toISOString() };
-  if (n > 0) { const d = addMeses(n); dados.ate = isoLocal(d); dados.ateMs = d.getTime(); }
+  if (n === -2) { const d = new Date(); d.setDate(d.getDate() + 2); d.setHours(23, 59, 59, 0); dados.ate = isoLocal(d); dados.ateMs = d.getTime(); dados.teste = true; }
+  else if (n > 0) { const d = addMeses(n); dados.ate = isoLocal(d); dados.ateMs = d.getTime(); }
   try {
     await setDoc(doc(firestore, "liberados", e), dados);
     registrarVenda(e, parseFloat($("admValor").value), $("admPago").checked);
     $("admValor").value = ""; $("admPago").checked = false;
     $("admEmail").value = "";
-    aviso(n > 0 ? "Liberado até " + fmtData(dados.ate) + "!" : "E-mail liberado!");
+    aviso(n !== 0 ? (n === -2 ? "Teste liberado até " : "Liberado até ") + fmtData(dados.ate) + "!" : "E-mail liberado!");
     listarLiberados();
   } catch (err) { aviso("Não foi possível liberar. Só o administrador pode."); }
 };
@@ -3201,7 +3202,7 @@ Object.assign(window, { addVenda, pagarVenda, remVenda, registrarVenda });
 })();
 
 // ===== Atualização automática =====
-const APP_VER = "2026-12-12-27";
+const APP_VER = "2026-12-12-28";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
