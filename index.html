@@ -2952,7 +2952,7 @@ function renderInvest() {
   // aportes
   const ap = db.aportes || {}, meta = num(db.aporteMeta), cur = num(ap[mesAtual]);
   const ms = Object.keys(ap).filter(m => num(ap[m]) > 0).sort().reverse().slice(0, 6);
-  $("invAportes").innerHTML = `<div class="item"><span>${fmtMes(mesAtual)}</span><b class="v">${brl(cur)}</b></div>` + ms.filter(m => m !== mesAtual).map(m => `<div class="item"><span>${fmtMes(m)}</span><b class="v">${brl(ap[m])}</b></div>`).join("")
+  $("invAportes").innerHTML = `<div class="item"><span>${fmtMes(mesAtual)}</span><span style="display:flex;gap:6px;align-items:center"><b class="v">${brl(cur)}</b><button type="button" class="sec" style="padding:4px 8px;font-size:.8rem" onclick="editAporte('${mesAtual}')" aria-label="Corrigir aporte">✏️</button><button type="button" class="sec" style="padding:4px 8px;font-size:.8rem" onclick="zerarAporte('${mesAtual}')" aria-label="Apagar aporte">🗑️</button></span></div>` + ms.filter(m => m !== mesAtual).map(m => `<div class="item"><span>${fmtMes(m)}</span><span style="display:flex;gap:6px;align-items:center"><b class="v">${brl(ap[m])}</b><button type="button" class="sec" style="padding:4px 8px;font-size:.8rem" onclick="editAporte('${m}')" aria-label="Corrigir aporte">✏️</button><button type="button" class="sec" style="padding:4px 8px;font-size:.8rem" onclick="zerarAporte('${m}')" aria-label="Apagar aporte">🗑️</button></span></div>`).join("")
     + (meta > 0 ? `<div class="alertaBox ${cur >= meta ? "ok" : "w"}">🎯 Meta de aporte do mês: ${brl(meta)}. ${cur >= meta ? "<b>Batida!</b>" : "Faltam " + brl(meta - cur) + "."}</div>` : "");
   $("invMeta").value = meta || "";
   // patrimônio
@@ -2977,6 +2977,20 @@ function attInv(id) { const x = (db.invest || []).find(y => y.id === id), v = pa
 function ligInv(id, v) { const x = (db.invest || []).find(y => y.id === id); if (x) { x.liga = v; salvarDados(); render(); } }
 function remInv(id) { if (!confirm("Excluir esse investimento?")) return; db.invest = (db.invest || []).filter(x => x.id !== id); salvarDados(); render(); }
 function somarAporte() { const v = parseFloat($("invAp").value); if (!v || v <= 0) { aviso("Digite quanto você aportou."); return; } db.aportes = db.aportes || {}; db.aportes[mesAtual] = Math.round((num(db.aportes[mesAtual]) + v) * 100) / 100; $("invAp").value = ""; salvarDados(); render(); aviso("Aporte somado."); }
+function editAporte(m) {
+  const at = num((db.aportes || {})[m]);
+  const r = prompt("Corrigir o total aportado em " + fmtMes(m) + " (R$):", String(at).replace(".", ","));
+  if (r === null) return;
+  const v = parseFloat(String(r).replace(/\./g, "").replace(",", "."));
+  if (isNaN(v) || v < 0) { aviso("Digite um valor válido."); return; }
+  db.aportes = db.aportes || {}; db.aportes[m] = Math.round(v * 100) / 100;
+  salvarDados(); render(); aviso("Aporte corrigido.");
+}
+function zerarAporte(m) {
+  if (!confirm("Apagar o aporte de " + fmtMes(m) + "?")) return;
+  db.aportes = db.aportes || {}; delete db.aportes[m];
+  salvarDados(); render(); aviso("Aporte apagado.");
+}
 function salvarAporteMeta() { db.aporteMeta = parseFloat($("invMeta").value) || 0; salvarDados(); render(); }
 function invAviso() {
   let el = $("invAviso");
@@ -2994,7 +3008,7 @@ function invAviso() {
 })();
 const _render3 = render;
 render = function () { _render3(); renderInvest(); invAviso(); };
-Object.assign(window, { invFil, addInv, attInv, ligInv, remInv, somarAporte, salvarAporteMeta });
+Object.assign(window, { invFil, addInv, attInv, ligInv, remInv, somarAporte, salvarAporteMeta, editAporte, zerarAporte });
 
 // ===== Vendas dos acessos (só administrador) =====
 function registrarVenda(email, valor, pago) {
@@ -3076,7 +3090,7 @@ Object.assign(window, { addVenda, pagarVenda, remVenda, registrarVenda });
 })();
 
 // ===== Atualização automática =====
-const APP_VER = "2026-12-12-20";
+const APP_VER = "2026-12-12-21";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
