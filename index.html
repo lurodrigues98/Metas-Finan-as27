@@ -357,10 +357,10 @@
             <select id="fixoFinSub"></select>
           </div>
           <div class="row">
-            <input type="number" id="fixoParcAtual" min="1" step="1" inputmode="numeric" placeholder="Parcela deste mês (ex: 18)" oninput="prevFin()">
-            <input type="number" id="fixoParcTotal" min="1" max="480" step="1" inputmode="numeric" placeholder="Total de parcelas (ex: 48)" oninput="prevFin()">
+            <input type="number" id="fixoParcTotal" min="1" max="480" step="1" inputmode="numeric" placeholder="Quantas parcelas tem? (ex: 48)" oninput="prevFin()">
+            <input type="number" id="fixoParcAtual" min="0" step="1" inputmode="numeric" placeholder="Quantas já pagou? (ex: 17)" oninput="prevFin()">
           </div>
-          <p id="finPrev" style="font-size:.84rem;color:#475569;background:#eef2ff;border-radius:10px;padding:10px;margin:0 0 8px">🏠 Informe a parcela deste mês e o total. O app lança a conta em todos os meses até o fim, sem você precisar repetir.</p>
+          <p id="finPrev" style="font-size:.84rem;color:#475569;background:#eef2ff;border-radius:10px;padding:10px;margin:0 0 8px">🏠 Informe quantas parcelas tem e quantas já pagou. O app calcula quantas faltam e lança a conta em todos os meses até o fim.</p>
         </div>
         <div class="row">
           <input type="number" id="fixoVenc" min="1" max="31" step="1" inputmode="numeric" placeholder="Dia do vencimento (1 a 31, opcional)">
@@ -1729,13 +1729,14 @@ function htmlFin(f) {
     <div style="font-size:.76rem;color:#64748b">${est}</div></div>`;
 }
 function prevFin() {
-  const a = parseInt(document.getElementById("fixoParcAtual").value, 10);
+  const pagas = parseInt(document.getElementById("fixoParcAtual").value, 10);
   const t = parseInt(document.getElementById("fixoParcTotal").value, 10);
   const p = document.getElementById("finPrev");
-  if (a >= 1 && t >= a) {
+  if (pagas >= 0 && t > pagas) {
+    const falta = t - pagas;
     const v = parseFloat(document.getElementById("fixoValor").value);
-    p.innerHTML = "🏁 Faltam " + (t - a) + " parcelas depois desta. Termina em <b>" + fmtMes(somaMes(mesAtual, t - a)) + "</b>." + (v > 0 ? " Restante estimado: <b>" + brl((t - a) * v) + "</b> (estimativa, se o valor não mudar)." : "");
-  } else p.textContent = "🏠 Informe a parcela deste mês e o total. O app lança a conta em todos os meses até o fim, sem você precisar repetir.";
+    p.innerHTML = "🏁 Faltam <b>" + falta + " parcelas</b> (contando a deste mês). Vou lançar de " + fmtMes(mesAtual) + " até <b>" + fmtMes(somaMes(mesAtual, falta - 1)) + "</b>." + (v > 0 ? " Total que falta: <b>" + brl(falta * v) + "</b> (estimativa, se o valor não mudar)." : "");
+  } else p.textContent = "🏠 Informe quantas parcelas tem e quantas já pagou. O app calcula quantas faltam e lança a conta em todos os meses até o fim.";
 }
 function iconeFin(f) {
   const e = f.fin && FIN_SUBS[f.fin.sub] ? FIN_SUBS[f.fin.sub][0] : "🏠";
@@ -2003,9 +2004,11 @@ function addFixo() {
   const ehFin = tipo === "Financiamento";
   let pAtual = 0, pTotal = 0;
   if (ehFin) {
-    pAtual = parseInt(document.getElementById("fixoParcAtual").value, 10);
+    const pagas = parseInt(document.getElementById("fixoParcAtual").value, 10);
     pTotal = parseInt(document.getElementById("fixoParcTotal").value, 10);
-    if (!(pAtual >= 1) || !(pTotal >= pAtual)) { aviso("Informe a parcela deste mês e o total de parcelas (o total não pode ser menor que a parcela atual)."); return; }
+    if (!(pTotal >= 1) || !(pagas >= 0)) { aviso("Informe quantas parcelas o financiamento tem e quantas você já pagou (pode ser 0)."); return; }
+    if (pagas >= pTotal) { aviso("Você já pagou todas as parcelas. Confira os números."); return; }
+    pAtual = pagas + 1;
     if (pTotal > 480) { aviso("O máximo é 480 parcelas."); return; }
   }
   const diaV = parseInt(document.getElementById("fixoVenc").value, 10);
@@ -3672,7 +3675,7 @@ Object.assign(window, { addVenda, pagarVenda, remVenda, registrarVenda });
 })();
 
 // ===== Atualização automática =====
-const APP_VER = "2026-12-12-57";
+const APP_VER = "2026-12-12-58";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
