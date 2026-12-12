@@ -1334,11 +1334,20 @@ function render() {
   document.getElementById("listaFixos").innerHTML = htmlFixos(info);
 }
 
+function vencDM(f, mes) {
+  const d = Number(f.venc);
+  if (!d || !mes) return "";
+  const [a, m] = String(mes).split("-").map(Number);
+  const ult = new Date(a, m, 0).getDate();
+  return String(Math.min(d, ult)).padStart(2, "0") + "/" + String(m).padStart(2, "0");
+}
 function htmlItemFixo(f, i) {
   const removing = removendoIdx === i && removendoMes === mesAtual;
   const rec = f.recGrupo ? ` <small style="color:#64748b">· repete até ${fmtMes(f.ate)}</small>` : "";
   const picking = pagandoIdx === i && pagandoMes === mesAtual && !f.pago;
-  const venc = f.venc ? ` <small style="color:#64748b">· vence dia ${f.venc}</small>` : "";
+  const venc = f.venc
+    ? ` <small onclick="editVenc(${i})" style="color:#64748b;cursor:pointer;text-decoration:underline dotted" title="Toque para mudar o vencimento">· vence ${vencDM(f, mesAtual)} ✏️</small>`
+    : ` <small onclick="editVenc(${i})" style="color:#4f46e5;cursor:pointer;font-weight:700">· + vencimento</small>`;
   const selo = f.cartao ? ` <small style="background:${corCartao(f.cartao)};color:#fff;padding:1px 7px;border-radius:999px;font-weight:700">${esc(f.cartao)}</small>` : "";
   return `
     <div class="item">
@@ -1629,6 +1638,20 @@ function addFixo() {
   render();
 }
 
+function editVenc(idx) {
+  const f = db.meses[mesAtual].fixos[idx]; if (!f) return;
+  const t = prompt("Dia do vencimento de \"" + f.nome + "\" (1 a 31).\nDeixe vazio para tirar o vencimento." + (f.recGrupo ? "\nVale também para os próximos meses desta conta." : ""), f.venc || "");
+  if (t === null) return;
+  const v = String(t).trim();
+  const d = parseInt(v, 10);
+  if (v !== "" && !(d >= 1 && d <= 31)) { aviso("Digite um dia de 1 a 31."); return; }
+  const aplicar = x => { if (v === "") delete x.venc; else x.venc = d; };
+  aplicar(f);
+  if (f.recGrupo) Object.keys(db.meses).forEach(m => { if (m > mesAtual) db.meses[m].fixos.forEach(x => { if (x.recGrupo === f.recGrupo) aplicar(x); }); });
+  salvarDados();
+  render();
+  aviso(v === "" ? "Vencimento removido." : "Vencimento: " + vencDM(f, mesAtual) + ".");
+}
 function togglePago(idx) {
   const f = db.meses[mesAtual].fixos[idx];
   if (f.pago) {
@@ -2060,6 +2083,7 @@ Object.assign(window, {
   onFixoRepete,
   addFixo,
   togglePago,
+  editVenc,
   confirmarPagamento,
   remFixo,
   removerRepetida,
@@ -2349,7 +2373,7 @@ function exportarCSV() {
   const n = v => Number(v || 0).toFixed(2).replace(".", ",");
   const L = ["Tipo;Data;Descrição;Categoria;Forma;Cartão;Valor;Pago"];
   (info.gastos || []).forEach(g => L.push([q("Gasto"), q(g.data || ""), q(g.desc), q(nomeCat(g.cat)), q(nomeForma(g.forma || "")), q(g.cartao || ""), n(g.valor), q("")].join(";")));
-  (info.fixos || []).forEach(f => L.push([q("Conta fixa"), q(f.venc ? "dia " + f.venc : ""), q(f.nome), q(tipoDoFixo(f)), q(f.formaPag ? FORMAS_PAG[f.formaPag] : ""), q(f.cartao || ""), n(f.valor), q(f.pago ? "Sim" : "Não")].join(";")));
+  (info.fixos || []).forEach(f => L.push([q("Conta fixa"), q(f.venc ? vencDM(f, mesAtual) : ""), q(f.nome), q(tipoDoFixo(f)), q(f.formaPag ? FORMAS_PAG[f.formaPag] : ""), q(f.cartao || ""), n(f.valor), q(f.pago ? "Sim" : "Não")].join(";")));
   const blob = new Blob(["﻿" + L.join("\r\n")], { type: "text/csv;charset=utf-8" });
   entregarArquivo(blob, "financas-" + mesAtual + ".csv");
 }
@@ -2424,7 +2448,7 @@ function relHtml() {
         if (!its.length) return;
         const tot = its.reduce((s, x) => s + Number(x.valor || 0), 0);
         h += '<table style="width:100%;border-collapse:collapse;margin-bottom:8px"><tr><th ' + th + ' colspan="3">' + (EMO_T[t] || "") + " " + t + '</th><th ' + thr + '>' + R(tot) + '</th></tr>' +
-          its.map(f => '<tr style="page-break-inside:avoid"><td ' + td + '>' + esc(f.nome) + (f.cartao ? ' · ' + esc(f.cartao) : "") + '</td><td ' + td + '>' + (f.venc ? "dia " + f.venc : "") + '</td><td ' + td + '>' + (f.pago ? "Pago" : "A pagar") + '</td><td ' + tdr + '>' + R(f.valor) + '</td></tr>').join("") + '</table>';
+          its.map(f => '<tr style="page-break-inside:avoid"><td ' + td + '>' + esc(f.nome) + (f.cartao ? ' · ' + esc(f.cartao) : "") + '</td><td ' + td + '>' + (f.venc ? vencDM(f, SH.mes) : "") + '</td><td ' + td + '>' + (f.pago ? "Pago" : "A pagar") + '</td><td ' + tdr + '>' + R(f.valor) + '</td></tr>').join("") + '</table>';
       });
       h += '<div style="text-align:right;font-weight:700;font-size:13px">Total: ' + R(fx.reduce((s, x) => s + Number(x.valor || 0), 0)) + '</div>';
     }
@@ -3221,7 +3245,7 @@ Object.assign(window, { addVenda, pagarVenda, remVenda, registrarVenda });
 })();
 
 // ===== Atualização automática =====
-const APP_VER = "2026-12-12-29";
+const APP_VER = "2026-12-12-31";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
