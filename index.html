@@ -56,6 +56,12 @@
   .gi span[style*="color:#94a3b8"]{color:#475569!important}
   .gi .v{font-variant-numeric:tabular-nums}
   .gm:empty{display:none}
+  .cbd{display:inline-flex;align-items:center;background:#f1f5f9;border-radius:99px;padding:2px 9px 2px 3px;font-weight:700;color:#334155;vertical-align:middle}
+  .gi .cbd .logo{width:20px!important;height:20px!important;margin:0 5px 0 0!important;border-radius:6px!important;font-size:.5rem!important}
+  .cbd:not(:has(.logo)){padding-left:9px}
+  .cchip{display:inline-flex;align-items:center;gap:6px;padding:5px 13px 5px 6px;border-radius:99px;border:2px solid #e2e8f0;background:#fff;font-weight:700;font-size:.9rem;color:#1e293b;cursor:pointer}
+  .cchip.on{border-color:#4f46e5;background:#eef2ff}
+  .cchip .logo{margin:0}
   .gi .v{font-size:1.1rem;font-weight:800}
   .item:last-child{border-bottom:none}
   .bar-wrap{margin-bottom:10px}
@@ -231,8 +237,9 @@
           </select>
         </div>
         <div class="row hidden" id="boxCartao">
-          <span id="gastoCartaoLogo" style="display:inline-flex;align-items:center"></span>
-          <select id="gastoCartao" onchange="onCartaoChange()"></select>
+          <div id="gastoCartaoChips" style="display:flex;flex-wrap:wrap;gap:8px;width:100%"></div>
+          <span id="gastoCartaoLogo" class="hidden"></span>
+          <select id="gastoCartao" class="hidden" onchange="onCartaoChange()"></select>
           <input type="text" id="gastoCartaoOutro" placeholder="Nome do cartão" class="hidden" oninput="atualizarCredito()">
         </div>
         <div class="row hidden" id="boxCredito">
@@ -1805,7 +1812,7 @@ function render() {
   document.getElementById("listaGastos").innerHTML = gastosF.length
     ? gastosF.map(([g, i]) => { const nvl = nivelDia(diaTot[Number(String(g.data || "").slice(8, 10))] || 0, mediaDiaCal(info), 0); return `
       <div class="item gi" style="border-left:5px solid ${nvl.bd};padding-left:8px">
-        <div>${seloMarca(g.desc, g.cartao) || iconeCat(g.cat, g.sub)}<span class="gt"><strong>${esc(g.desc)}</strong><small>${nomeCat(g.cat)}${g.sub ? " · " + nomeSub(g.cat, g.sub) : ""}${g.forma ? " · " + nomeForma(g.forma) + (g.cartao ? " " + esc(g.cartao) : "") : ""}${g.data ? " · " + fmtData(g.data) : ""}${g.valorTotal ? " · total " + brl(g.valorTotal) : ""}</small></span></div>
+        <div>${seloMarca(g.desc, g.cartao) || iconeCat(g.cat, g.sub)}<span class="gt"><strong>${esc(g.desc)}</strong><small>${nomeCat(g.cat)}${g.sub ? " · " + nomeSub(g.cat, g.sub) : ""}${g.forma ? " · " + nomeForma(g.forma) + (g.cartao ? " " + badgeCartao(g.cartao) : "") : ""}${g.data ? " · " + fmtData(g.data) : ""}${g.valorTotal ? " · total " + brl(g.valorTotal) : ""}</small></span></div>
         <div style="display:flex;gap:8px;align-items:center">
           <span class="v">${brl(g.valor)}</span>
           ${g.grupo ? "" : `<button class="sec" style="width:auto;padding:6px 10px;font-size:.8rem" onclick="editarGasto('${mesAtual}', ${i})">✏️</button>`}<button class="danger" onclick="remGasto(${i})">X</button>
@@ -1959,6 +1966,10 @@ function cartaoEscolhido() {
   return v;
 }
 
+function badgeCartao(n) {
+  const l = seloMarca(n);
+  return '<span class="cbd">' + l + esc(n) + '</span>';
+}
 function corCartao(n) { return CARTOES[n] || "#475569"; }
 
 function carregarCartao() {
@@ -1971,6 +1982,18 @@ function carregarCartao() {
 function logoCartaoGasto() {
   const el = document.getElementById("gastoCartaoLogo");
   if (el) el.innerHTML = seloMarca(cartaoEscolhido());
+  montarChipsCartao();
+}
+function montarChipsCartao() {
+  const box = document.getElementById("gastoCartaoChips"); if (!box) return;
+  const atual = document.getElementById("gastoCartao").value;
+  const chip = (v, nome, logo) => `<span class="cchip${atual === v ? " on" : ""}" onclick="escolherCartaoChip(this.dataset.v)" data-v="${esc(v)}">${logo}${esc(nome)}</span>`;
+  box.innerHTML = nomesCartoes().map(n => chip(n, n, seloMarca(n))).join("") + chip("__outro__", "Outro", '<span style="font-size:1.1rem">➕</span>');
+}
+function escolherCartaoChip(v) {
+  const sel = document.getElementById("gastoCartao");
+  sel.value = sel.value === v ? "" : v;
+  onCartaoChange();
 }
 function onCartaoChange() {
   logoCartaoGasto();
@@ -1995,6 +2018,7 @@ function montarCartoes() {
     '<option value="">Selecione o cartão</option>' +
     nomesCartoes().map(n => `<option value="${n}">${n}</option>`).join("") +
     '<option value="__outro__">Outro (digitar)</option>';
+  montarChipsCartao();
   document.getElementById("fixoTipo").innerHTML =
     '<option value="">Tipo da conta</option>' +
     TIPOS_FIXO.map(t => `<option value="${t}">${EMO_T[t] || ""} ${t}</option>`).join("");
@@ -2471,7 +2495,7 @@ function renderCalendario(info) {
     box.innerHTML = `<div style="font-weight:700;margin-bottom:6px">${fmtData(diaSel)} · ${brl(tot)}</div>` + (doDia.length
       ? doDia.map(({ g, i, mes }) => `
         <div class="item gi">
-          <div>${seloMarca(g.desc, g.cartao) || iconeCat(g.cat, g.sub)}<span class="gt"><strong>${esc(g.desc)}</strong><small>${nomeCat(g.cat)}${g.sub ? " · " + nomeSub(g.cat, g.sub) : ""}${g.forma ? " · " + nomeForma(g.forma) + (g.cartao ? " " + esc(g.cartao) : "") : ""}${mes !== mesAtual ? " · fatura " + fmtMes(mes) : ""}</small></span></div>
+          <div>${seloMarca(g.desc, g.cartao) || iconeCat(g.cat, g.sub)}<span class="gt"><strong>${esc(g.desc)}</strong><small>${nomeCat(g.cat)}${g.sub ? " · " + nomeSub(g.cat, g.sub) : ""}${g.forma ? " · " + nomeForma(g.forma) + (g.cartao ? " " + badgeCartao(g.cartao) : "") : ""}${mes !== mesAtual ? " · fatura " + fmtMes(mes) : ""}</small></span></div>
           <div style="display:flex;gap:8px;align-items:center">
             <span class="v">${brl(g.valor)}</span>
             ${g.grupo ? "" : `<button class="sec" style="width:auto;padding:6px 10px;font-size:.8rem" onclick="editarGasto('${mes}', ${i})">✏️</button>`}<button class="danger" onclick="remGastoEm('${mes}', ${i})">X</button>
@@ -2747,7 +2771,7 @@ Object.assign(window, {
   onFixoRepete,
   addFixo,
   abrirEdFixo, cancelarEdFixo, salvarEdFixo,
-  editarMediaCal, abrirAjuda, fecharAjuda, ajReserva, ajSet, ajCartao, ajJuros,
+  editarMediaCal, escolherCartaoChip, abrirAjuda, fecharAjuda, ajReserva, ajSet, ajCartao, ajJuros,
   togglePago,
   editVenc,
   confirmarPagamento,
@@ -3913,7 +3937,7 @@ Object.assign(window, { addVenda, pagarVenda, remVenda, registrarVenda });
 })();
 
 // ===== Atualização automática =====
-const APP_VER = "2026-12-12-63";
+const APP_VER = "2026-12-12-64";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
