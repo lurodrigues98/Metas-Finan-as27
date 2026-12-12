@@ -49,7 +49,10 @@
   .gi .dot{margin-right:12px}
   .gt{display:flex;flex-direction:column;min-width:0}
   .gt strong{font-size:1.05rem}
-  .gt small{font-size:.82rem;margin-top:2px;color:#475569!important}
+  .gt>small{font-size:.82rem;margin-top:2px;color:#475569!important}
+  .gm{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center;margin-top:2px}
+  .gm small{font-size:.8rem}
+  .gm:empty{display:none}
   .gi .v{font-size:1.05rem;font-weight:800}
   .item:last-child{border-bottom:none}
   .bar-wrap{margin-bottom:10px}
@@ -1617,17 +1620,17 @@ function vencDM(f, mes) {
 }
 function htmlItemFixo(f, i) {
   const removing = removendoIdx === i && removendoMes === mesAtual;
-  const rec = f.recGrupo ? ` <small style="color:#64748b">· repete até ${fmtMes(f.ate)}</small>` : "";
+  const rec = f.recGrupo ? ` <small style="color:#64748b">repete até ${fmtMes(f.ate)}</small>` : "";
   const picking = pagandoIdx === i && pagandoMes === mesAtual && !f.pago;
   const venc = f.venc
-    ? ` <small onclick="editVenc(${i})" style="color:#64748b;cursor:pointer;text-decoration:underline dotted" title="Toque para mudar o vencimento">· vence ${vencDM(f, mesAtual)} ✏️</small>`
-    : ` <small onclick="editVenc(${i})" style="color:#4f46e5;cursor:pointer;font-weight:700">· + vencimento</small>`;
+    ? ` <small onclick="editVenc(${i})" style="color:#64748b;cursor:pointer;text-decoration:underline dotted" title="Toque para mudar o vencimento">vence ${vencDM(f, mesAtual)} ✏️</small>`
+    : ` <small onclick="editVenc(${i})" style="color:#4f46e5;cursor:pointer;font-weight:700">+ vencimento</small>`;
   const selo = f.cartao ? ` <small style="background:${corCartao(f.cartao)};color:#fff;padding:1px 7px;border-radius:999px;font-weight:700">${esc(f.cartao)}</small>` : "";
   return `
-    <div class="item">
-      <span style="${f.pago ? "text-decoration:line-through;color:#94a3b8" : ""}">${seloMarca(f.nome, f.cartao)}${esc(f.nome)}${selo}${venc}${rec}</span>
+    <div class="item gi">
+      <div>${seloMarca(f.nome, f.cartao) || iconeTipo(tipoDoFixo(f))}<span class="gt" style="${f.pago ? "text-decoration:line-through;color:#94a3b8" : ""}"><strong>${esc(f.nome)}</strong><span class="gm">${selo}${venc}${rec}</span></span></div>
       <div style="display:flex;gap:8px;align-items:center">
-        <strong>${brl(f.valor)}</strong>
+        <strong class="v">${brl(f.valor)}</strong>
         <button class="${f.pago ? "ok" : "sec"}" style="width:auto;padding:6px 10px;font-size:.8rem" onclick="togglePago(${i})">${f.pago ? "✓ Pago" + (f.formaPag ? " · " + FORMAS_PAG[f.formaPag] : "") : (picking ? "Cancelar" : "Não pago")}</button>
         <button class="danger" onclick="remFixo(${i})">X</button>
       </div>
@@ -1643,6 +1646,11 @@ function htmlItemFixo(f, i) {
     </div>` : ""}`;
 }
 
+function iconeTipo(t) {
+  const e = EMO_T[t];
+  if (!e) return "";
+  return '<span class="logo" style="background:#4f46e522;box-shadow:0 0 0 1px #4f46e566;font-size:.95rem;font-weight:400">' + e + '</span>';
+}
 function tipoDoFixo(f) {
   return f.tipo || (f.cartao ? "Cartão de crédito" : "Outras contas");
 }
@@ -3538,7 +3546,7 @@ Object.assign(window, { addVenda, pagarVenda, remVenda, registrarVenda });
 })();
 
 // ===== Atualização automática =====
-const APP_VER = "2026-12-12-51";
+const APP_VER = "2026-12-12-52";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
