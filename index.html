@@ -272,7 +272,7 @@
         <h2>Calendário de gastos <span id="calTotal" style="font-size:.85rem;color:#64748b;font-weight:600"></span></h2>
         <div class="cal" id="calHead"></div>
         <div class="cal" id="calGrid" style="margin-top:4px"></div>
-        <div class="leg"><span>menos</span><i style="background:#fde68a"></i><i style="background:#fdba74"></i><i style="background:#fb923c"></i><i style="background:#ef4444"></i><span>mais</span></div>
+        <div id="calLeg"></div>
         <p id="calForma" style="font-size:.84rem;color:#475569;margin:10px 0 0"></p>
         <div id="calDia" style="margin-top:12px"></div>
       </div>
@@ -1799,17 +1799,18 @@ function render() {
 
   const gastos = info.gastos || [];
   const gastosF = gastos.map((g, i) => [g, i]).filter(([g]) => filtroGasto(g));
+  const diaTot = {}; gastos.forEach(g => { const dd = Number(String(g.data || "").slice(8, 10)); diaTot[dd] = (diaTot[dd] || 0) + Number(g.valor || 0); });
   const _gf = document.getElementById("gFil");
   if (_gf) _gf.innerHTML = [["todos", "Todos"], ["pix", "Pix"], ["credito", "Crédito"], ["debito", "Débito"]].map(([k, n]) => `<span class="chip${(FG && FG.forma || "todos") === k ? " on" : ""}" style="--c:#4f46e5" onclick="setFiltroForma('${k}')">${n}</span>`).join("") + (gastos.length ? `<span style="font-size:.8rem;color:#64748b;align-self:center">${gastosF.length} de ${gastos.length} · ${brl(gastosF.reduce((t, [g]) => t + Number(g.valor || 0), 0))}</span>` : "");
   document.getElementById("listaGastos").innerHTML = gastosF.length
-    ? gastosF.map(([g, i]) => `
-      <div class="item gi">
+    ? gastosF.map(([g, i]) => { const nvl = nivelDia(diaTot[Number(String(g.data || "").slice(8, 10))] || 0, mediaDiaCal(info), 0); return `
+      <div class="item gi" style="border-left:5px solid ${nvl.bd};padding-left:8px">
         <div>${seloMarca(g.desc, g.cartao) || iconeCat(g.cat, g.sub)}<span class="gt"><strong>${esc(g.desc)}</strong><small>${nomeCat(g.cat)}${g.sub ? " · " + nomeSub(g.cat, g.sub) : ""}${g.forma ? " · " + nomeForma(g.forma) + (g.cartao ? " " + esc(g.cartao) : "") : ""}${g.data ? " · " + fmtData(g.data) : ""}${g.valorTotal ? " · total " + brl(g.valorTotal) : ""}</small></span></div>
         <div style="display:flex;gap:8px;align-items:center">
           <span class="v">${brl(g.valor)}</span>
           ${g.grupo ? "" : `<button class="sec" style="width:auto;padding:6px 10px;font-size:.8rem" onclick="editarGasto('${mesAtual}', ${i})">✏️</button>`}<button class="danger" onclick="remGasto(${i})">X</button>
         </div>
-      </div>`).join("")
+      </div>`; }).join("")
     : '<p style="color:#64748b;font-size:.88rem;margin:0">' + (gastos.length ? "Nenhum gasto encontrado com esse filtro." : "Nenhum gasto do dia a dia lançado neste mês.") + '</p>';
 
   document.getElementById("totalFixosLbl").textContent = brl(calc.fixos);
@@ -2384,6 +2385,29 @@ function selecionarDia(iso) {
   render();
 }
 
+function mediaDiaCal(info) {
+  if (Number(db.calMedia) > 0) return Number(db.calMedia);
+  const orc = Object.values((info && info.orc) || {}).reduce((x, y) => x + Number(y || 0), 0);
+  const [a, m] = mesAtual.split("-").map(Number);
+  return orc > 0 ? orc / new Date(a, m, 0).getDate() : 0;
+}
+function nivelDia(v, media, max) {
+  if (!(v > 0)) return { bg: "#f1f5f9", fg: "#64748b", bd: "#e2e8f0" };
+  const r = v / (media > 0 ? media : Math.max(1, (max || v) / 2));
+  if (r <= 0.6) return { bg: "#dcfce7", fg: "#166534", bd: "#86efac" };
+  if (r <= 1.2) return { bg: "#fef9c3", fg: "#854d0e", bd: "#fde047" };
+  if (r <= 2.5) return { bg: "#fed7aa", fg: "#9a3412", bd: "#fdba74" };
+  return { bg: "#fecaca", fg: "#991b1b", bd: "#f87171" };
+}
+function editarMediaCal() {
+  const info = db.meses[mesAtual];
+  const atual = mediaDiaCal(info);
+  const t = prompt("Quanto você quer gastar por dia, em média? (R$)\nDeixe vazio para usar o orçamento do mês dividido pelos dias.", db.calMedia > 0 ? db.calMedia : "");
+  if (t === null) return;
+  const n = parseFloat(String(t).replace(",", "."));
+  if (String(t).trim() === "") delete db.calMedia; else if (n > 0) db.calMedia = n; else { aviso("Digite um valor maior que zero."); return; }
+  salvarDados(); render();
+}
 function renderCalendario(info) {
   const gd = document.getElementById("gastoData");
   if (!gd.value || gd.value.slice(0, 7) !== mesAtual) {
@@ -2412,20 +2436,30 @@ function renderCalendario(info) {
   const max = Math.max(0, ...Object.values(porDia));
   document.getElementById("calHead").innerHTML = ["D", "S", "T", "Q", "Q", "S", "S"].map(x => `<div class="cal-h">${x}</div>`).join("");
   const hoje = hojeISO();
+  const media = mediaDiaCal(info);
+  const vencDias = {};
+  (info.fixos || []).forEach(f => { const dv = Number(f.venc); if (dv >= 1) { const dd = Math.min(dv, dias); if (vencDias[dd] !== 1) vencDias[dd] = f.pago ? 2 : 1; } });
   let html = "";
   for (let i = 0; i < ini; i++) html += "<div></div>";
   for (let d = 1; d <= dias; d++) {
     const v = porDia[d] || 0;
-    const r = max ? v / max : 0;
-    const bg = v === 0 ? "#f1f5f9" : r < 0.25 ? "#fde68a" : r < 0.5 ? "#fdba74" : r < 0.75 ? "#fb923c" : "#ef4444";
-    const fg = v > 0 && r >= 0.5 ? "#fff" : "#475569";
     const iso = mesAtual + "-" + String(d).padStart(2, "0");
+    const fut = iso > hoje;
+    const nv = fut && v === 0 ? { bg: "#fff", fg: "#94a3b8", bd: "#e2e8f0" } : nivelDia(v, media, max);
     let ex = "";
     if (iso === diaSel) ex += "outline:2px solid #4f46e5;outline-offset:1px;";
-    if (iso === hoje) ex += "box-shadow:inset 0 0 0 2px #1e293b;";
-    html += `<div class="cal-d" style="background:${bg};color:${fg};${ex}" onclick="selecionarDia('${iso}')"><span style="display:flex;justify-content:space-between;align-items:center"><span>${d}</span><span style="display:flex;gap:2px">${[...(catsDia[d] || [])].slice(0, 3).map(c => `<i class="mini" style="background:${corCat(c)}"></i>`).join("")}</span></span><b>${v > 0 ? Math.round(v) : ""}</b></div>`;
+    if (iso === hoje) ex += "box-shadow:inset 0 0 0 2px #4f46e5;";
+    const vc = vencDias[d] ? `<i style="display:inline-block;width:7px;height:7px;border-radius:9px;margin-left:3px;background:${vencDias[d] === 2 ? "#94a3b8" : "#4f46e5"}"></i>` : "";
+    html += `<div class="cal-d" style="background:${nv.bg};color:${nv.fg};border:1px solid ${nv.bd};${ex}" onclick="selecionarDia('${iso}')"><span style="display:flex;justify-content:space-between;align-items:center"><span style="font-weight:700;font-size:.8rem">${d}${vc}</span><span style="display:flex;gap:2px">${[...(catsDia[d] || [])].slice(0, 3).map(c => `<i class="mini" style="background:${corCat(c)}"></i>`).join("")}</span></span><b style="font-size:.74rem">${v > 0 ? Math.round(v) : ""}</b></div>`;
   }
   document.getElementById("calGrid").innerHTML = html;
+  document.getElementById("calLeg").innerHTML = `<div style="display:flex;gap:10px;flex-wrap:wrap;font-size:.78rem;margin-top:10px;color:#334155;font-weight:600">
+    <span><i style="display:inline-block;width:12px;height:12px;border-radius:4px;background:#86efac;vertical-align:-2px"></i> tranquilo</span>
+    <span><i style="display:inline-block;width:12px;height:12px;border-radius:4px;background:#fde047;vertical-align:-2px"></i> no previsto</span>
+    <span><i style="display:inline-block;width:12px;height:12px;border-radius:4px;background:#fdba74;vertical-align:-2px"></i> acima</span>
+    <span><i style="display:inline-block;width:12px;height:12px;border-radius:4px;background:#f87171;vertical-align:-2px"></i> muito acima</span>
+    <span><i style="display:inline-block;width:8px;height:8px;border-radius:9px;background:#4f46e5;vertical-align:0"></i> vencimento</span></div>
+    <div style="font-size:.8rem;color:#334155;margin-top:6px">${media > 0 ? "Média por dia usada nas cores: <b>" + brl(media) + "</b>" : "Defina um orçamento ou uma média por dia para comparar."} <a onclick="editarMediaCal()" style="color:#4f46e5;font-weight:700;cursor:pointer;text-decoration:underline">✏️ mudar</a></div>`;
   document.getElementById("calTotal").textContent = brl(totalMes);
   document.getElementById("calForma").textContent = "Pix: " + brl(porForma.pix) + " · Crédito: " + brl(porForma.credito) + " · Débito: " + brl(porForma.debito);
 
@@ -2713,7 +2747,7 @@ Object.assign(window, {
   onFixoRepete,
   addFixo,
   abrirEdFixo, cancelarEdFixo, salvarEdFixo,
-  abrirAjuda, fecharAjuda, ajReserva, ajSet, ajCartao, ajJuros,
+  editarMediaCal, abrirAjuda, fecharAjuda, ajReserva, ajSet, ajCartao, ajJuros,
   togglePago,
   editVenc,
   confirmarPagamento,
@@ -3879,7 +3913,7 @@ Object.assign(window, { addVenda, pagarVenda, remVenda, registrarVenda });
 })();
 
 // ===== Atualização automática =====
-const APP_VER = "2026-12-12-62";
+const APP_VER = "2026-12-12-63";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
