@@ -426,6 +426,10 @@
         <h2>📈 Meus investimentos</h2>
         <div id="invFil" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px"></div>
         <div id="invLista"></div>
+        <details style="margin-top:8px;border:1px solid #e2e8f0;border-radius:12px;padding:8px 12px;font-size:.85rem;color:#334155"><summary style="cursor:pointer;font-weight:700">💡 Para que serve "Sem ligação"?</summary>
+          <p style="margin:8px 0 4px">Esse menu liga o investimento a uma <b>meta</b> ou a um <b>cofrinho</b> seu. Use quando o dinheiro tem um objetivo, por exemplo uma viagem.</p>
+          <p style="margin:4px 0"><b>Exemplo:</b> você tem um CDB de R$ 3.000 guardado para a meta "Viagem". Abra o menu do CDB e escolha 🎯 Viagem. Mais abaixo, em <b>Ligado às metas</b>, o app mostra quanto já está guardado para a viagem naquele investimento, com o rendimento incluído.</p>
+          <ul style="margin:4px 0;padding-left:18px"><li>Se o dinheiro <b>não tem um objetivo</b>, deixe em <b>Sem ligação</b>. Ele continua contando no Patrimônio total.</li><li>A ligação só <b>mostra</b> a relação. Ela não muda o progresso da meta na aba Guardado.</li><li>Você pode trocar ou tirar a ligação quando quiser.</li></ul></details>
       </div>
       <div class="card">
         <h2>Novo investimento</h2>
@@ -3195,7 +3199,7 @@ Object.assign(window, { addVenda, pagarVenda, remVenda, registrarVenda });
 })();
 
 // ===== Atualização automática =====
-const APP_VER = "2026-12-12-25";
+const APP_VER = "2026-12-12-26";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
