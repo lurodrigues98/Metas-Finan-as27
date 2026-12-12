@@ -328,6 +328,13 @@
         <button id="btnMetaOk" class="sec" style="margin-top:10px" onclick="toggleMetaOk(mesAtual)">Consegui guardar a meta deste mês</button>
       </div>
 
+      <div class="card" id="cardAjuda">
+        <h2>🧭 Não sabe como pagar suas contas?</h2>
+        <p id="ajResumo" style="font-size:.88rem;color:#475569;margin:0 0 10px">Posso dar uma sugestão do que pagar agora, o que passar no cartão, quanto deixar de reserva no Pix e o que dá para cortar neste mês.</p>
+        <button id="btnAjuda" onclick="abrirAjuda()">Ver sugestão para este mês</button>
+        <div id="ajBox" class="hidden"></div>
+      </div>
+
       <div class="card">
         <h2>Orçamento planejado (R$)</h2>
         <div class="grid" id="orcInputs"></div>
@@ -1588,6 +1595,153 @@ function calcularAcumuladoAte(alvo) {
   return { fluxo: 0, saldo, fixos: 0, orcTotal: 0, gastosTotal: 0, custoVariavel: 0 };
 }
 
+
+// ===== Ajuda para organizar o mês =====
+const AJ = { aberto: false, ov: {}, cartao: "" };
+function ajDb() {
+  db.ajuda = db.ajuda || {};
+  if (typeof db.ajuda.reserva !== "number") db.ajuda.reserva = 300;
+  db.ajuda.juros = db.ajuda.juros || {};
+  return db.ajuda;
+}
+function ajPmt(c, i, n) { return i > 0 ? c * i / (1 - Math.pow(1 + i, -n)) : c / n; }
+function ajRank(f) {
+  const t = tipoDoFixo(f), n = (f.nome || "").toLowerCase();
+  if (/alug|luz|energia|[aá]gua|\bg[aá]s\b|internet|condom|escola|faculdade|plano de sa|sa[uú]de|mercado|farm/.test(n)) return 1;
+  return { "Aluguel": 1, "Carro": 2, "Financiamento": 2, "Empréstimos": 2, "Cartão de crédito": 2, "Empresário": 2, "Seguro": 3, "Telefone": 3, "Outros": 4, "Outras contas": 4, "Assinaturas": 5, "Compras online": 5 }[t] || 4;
+}
+function ajLivreCartoes() {
+  return (db.contas || []).filter(c => c.tipo === "credito").reduce((s, c) => { const d = contaDisp(c); return s + Math.max(0, d.total - d.usado); }, 0);
+}
+function ajCalcular() {
+  const info = db.meses[mesAtual], a = ajDb();
+  const calc = calcularAcumuladoAte(mesAtual);
+  const renda = Number(info.renda || 0), meta = Number(info.meta || 0);
+  const itens = [];
+  (info.fixos || []).forEach((f, i) => {
+    if (f.pago) return;
+    if (f.cartao && tipoDoFixo(f) === "Assinaturas") return;
+    itens.push({ key: "f" + i, nome: f.nome, valor: Number(f.valor || 0), rank: ajRank(f), tipo: tipoDoFixo(f), f });
+  });
+  const variavel = calc.custoVariavel;
+  const D = renda - a.reserva;
+  const dec = {};
+  itens.forEach(it => { dec[it.key] = "pix"; });
+  if (meta > 0) dec.meta = "pix";
+  let falta = variavel + itens.reduce((s, x) => s + x.valor, 0) + meta - D;
+  const maxCartao = (db.contas || []).some(c => c.tipo === "credito") ? ajLivreCartoes() : Infinity;
+  let usadoCartao = 0;
+  const cortaveis = itens.filter(x => x.rank === 5).sort((x, y) => y.valor - x.valor);
+  for (const it of cortaveis) { if (falta <= 0.005) break; dec[it.key] = "cortar"; falta -= it.valor; }
+  if (falta > 0.005 && meta > 0) { dec.meta = "cortar"; falta -= meta; }
+  const cartaveis = itens.filter(x => x.rank >= 3 && x.rank <= 4 && dec[x.key] === "pix").sort((x, y) => y.rank - x.rank || y.valor - x.valor);
+  for (const it of cartaveis) { if (falta <= 0.005) break; if (usadoCartao + it.valor > maxCartao) continue; dec[it.key] = "cartao"; usadoCartao += it.valor; falta -= it.valor; }
+  Object.keys(AJ.ov).forEach(k => { if (k in dec) dec[k] = AJ.ov[k]; });
+  const tot = { pix: variavel, cartao: 0, cortar: 0 };
+  itens.forEach(it => { tot[dec[it.key]] += it.valor; });
+  if (meta > 0) { if (dec.meta === "cortar") tot.cortar += meta; else tot.pix += meta; }
+  const saldo = D - tot.pix;
+  const need = variavel + itens.reduce((s, x) => s + x.valor, 0) + meta;
+  return { itens, dec, tot, saldo, D, renda, meta, variavel, need, a, maxCartao };
+}
+function renderAjuda() {
+  const el = document.getElementById("ajResumo"); if (!el || !db.meses[mesAtual]) return;
+  const c = ajCalcular();
+  const card = document.getElementById("cardAjuda");
+  const falta = c.need - c.renda;
+  if (falta > 0.005 && !AJ.aberto) {
+    card.style.background = "#fee2e2"; card.style.border = "2px solid #fca5a5";
+    el.innerHTML = "⚠️ <b>Este mês faltam " + brl(falta) + "</b>: as contas passam da sua renda. Quer ver o que pagar, o que passar no cartão e o que cortar?";
+    document.getElementById("btnAjuda").textContent = "Organizar meu mês";
+  } else {
+    card.style.background = ""; card.style.border = "";
+    el.textContent = "Posso dar uma sugestão do que pagar agora, o que passar no cartão, quanto deixar de reserva no Pix e o que dá para cortar neste mês.";
+    document.getElementById("btnAjuda").textContent = falta > 0.005 ? "Organizar meu mês" : "Ver sugestão para este mês";
+  }
+  document.getElementById("btnAjuda").classList.toggle("hidden", AJ.aberto);
+  document.getElementById("ajBox").classList.toggle("hidden", !AJ.aberto);
+  if (AJ.aberto) renderPlano(c);
+}
+function abrirAjuda() { AJ.aberto = true; AJ.ov = {}; renderAjuda(); }
+function fecharAjuda() { AJ.aberto = false; renderAjuda(); }
+function ajReserva(v) { const n = parseFloat(v); ajDb().reserva = isNaN(n) || n < 0 ? 0 : n; AJ.ov = {}; salvarDados(); renderAjuda(); }
+function ajSet(k, d) { AJ.ov[k] = d; renderAjuda(); }
+function ajCartao(n) { AJ.cartao = n; renderAjuda(); }
+function ajJuros(nome, tipo, v) { const a = ajDb(); const n = parseFloat(v); a.juros[nome] = a.juros[nome] || {}; if (!isNaN(n) && n >= 0) a.juros[nome][tipo] = n; salvarDados(); renderAjuda(); }
+function ajChip(k, atual, d, txt) {
+  const on = atual === d;
+  return `<button type="button" onclick="ajSet('${k}','${d}')" style="width:auto;padding:5px 9px;font-size:.74rem;border-radius:99px;border:1px solid ${on ? "#4f46e5" : "#cbd5e1"};background:${on ? "#4f46e5" : "#fff"};color:${on ? "#fff" : "#475569"};font-weight:700">${txt}</button>`;
+}
+function ajLinha(k, nome, valor, dec, emo, sub, cardable) {
+  return `<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #f1f5f9;flex-wrap:wrap">
+    <span style="font-size:1.1rem">${emo}</span>
+    <div style="flex:1;min-width:120px"><div style="font-weight:700;font-size:.9rem">${esc(nome)}</div>${sub ? `<small style="color:#64748b">${sub}</small>` : ""}</div>
+    <strong>${brl(valor)}</strong>
+    <div style="display:flex;gap:4px;width:100%;justify-content:flex-end">${ajChip(k, dec, "pix", "Pagar agora")}${cardable ? ajChip(k, dec, "cartao", "💳 Cartão") : ""}${ajChip(k, dec, "cortar", "Adiar / cortar")}</div></div>`;
+}
+function ajSecao(titulo, valor, corpo, cor) {
+  if (!corpo) return "";
+  return `<div style="margin-top:14px"><div style="display:flex;justify-content:space-between;font-weight:800;color:${cor};border-bottom:2px solid ${cor}33;padding-bottom:4px"><span>${titulo}</span><span>${brl(valor)}</span></div>${corpo}</div>`;
+}
+function renderPlano(c) {
+  const a = c.a, box = document.getElementById("ajBox");
+  const falta = c.saldo < -0.005;
+  const chipR = v => `<button type="button" onclick="ajReserva(${v})" style="width:auto;padding:5px 11px;font-size:.78rem;border-radius:99px;border:1px solid ${a.reserva === v ? "#4f46e5" : "#cbd5e1"};background:${a.reserva === v ? "#4f46e5" : "#fff"};color:${a.reserva === v ? "#fff" : "#475569"};font-weight:700">${v === 0 ? "R$ 0" : "R$ " + v}</button>`;
+  const por = d => c.itens.filter(x => c.dec[x.key] === d);
+  const linhas = d => por(d).map(x => ajLinha(x.key, x.nome, x.valor, d, EMO_T[x.tipo] || "📌", x.tipo.toLowerCase() === x.nome.toLowerCase() ? "" : x.tipo, x.rank >= 3)).join("");
+  const varLinha = c.variavel > 0 ? `<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #f1f5f9"><span style="font-size:1.1rem">🛒</span><div style="flex:1"><div style="font-weight:700;font-size:.9rem">Gastos do dia a dia</div><small style="color:#64748b">previsto no orçamento do mês</small></div><strong>${brl(c.variavel)}</strong></div>` : "";
+  const metaLinha = c.meta > 0 ? ajLinha("meta", "Meta de guardar", c.meta, c.dec.meta, "🎯", "dá para reduzir neste mês", false).replace(">Pagar agora<", ">Guardar<") : "";
+  const pixCorpo = varLinha + linhas("pix") + (c.dec.meta === "pix" ? metaLinha : "");
+  const cortCorpo = linhas("cortar") + (c.dec.meta === "cortar" ? metaLinha : "");
+  const cartCorpo = linhas("cartao");
+  // juros
+  let jur = "";
+  if (c.tot.cartao > 0) {
+    const cartoes = nomesCartoes();
+    const nome = AJ.cartao || "";
+    const J = nome ? ((a.juros[nome]) || {}) : {};
+    const rot = J.rot != null ? J.rot : 15, parc = J.parc != null ? J.parc : 10;
+    const C = c.tot.cartao;
+    let res = "";
+    if (nome) {
+      const reg = (db.contas || []).find(x => x.tipo === "credito" && x.nome === nome);
+      const livre = reg ? (() => { const d = contaDisp(reg); return d.total - d.usado; })() : null;
+      const linha = (t, v, extra) => `<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #fde68a;font-size:.84rem"><span>${t}${extra ? `<br><small style="color:#92400e">${extra}</small>` : ""}</span><b style="white-space:nowrap">${v}</b></div>`;
+      const parcRows = [3, 6, 12].map(n => { const pm = ajPmt(C, parc / 100, n); return linha(`Parcelar a fatura em ${n}x`, "+ " + brl(pm * n - C), `${n}x de ${brl(pm)} · total ${brl(pm * n)}`); }).join("");
+      res = `${livre != null ? `<div style="font-size:.82rem;margin:6px 0">Limite livre no ${esc(nome)}: <b>${brl(livre)}</b>${livre < C ? ' <span style="color:#b91c1c">(não cobre tudo)</span>' : ""}</div>` : ""}
+        ${linha("Pagar a fatura inteira no vencimento", "juros R$ 0,00", "Sem juros, mas " + brl(C) + " vence no próximo mês")}
+        ${linha("Deixar no rotativo por 1 mês", "+ " + brl(C * rot / 100), "juros estimados de " + String(rot).replace(".", ",") + "% ao mês")}
+        ${parcRows}
+        <div style="margin-top:10px;font-size:.8rem"><b>Juros do seu cartão (% ao mês)</b>
+          <div style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="number" step="0.1" min="0" value="${rot}" onchange="ajJuros('${esc(nome)}','rot',this.value)" style="width:80px;padding:6px"> rotativo</div>
+          <div style="display:flex;gap:8px;align-items:center;margin-top:6px"><input type="number" step="0.1" min="0" value="${parc}" onchange="ajJuros('${esc(nome)}','parc',this.value)" style="width:80px;padding:6px"> parcelamento da fatura</div></div>
+        <small style="display:block;color:#92400e;margin-top:6px">Valores estimados com base na média do mercado (Banco Central: rotativo perto de 15% ao mês). Cada banco tem sua taxa: confira a do seu cartão no app e ajuste acima. O total de juros e encargos do rotativo tem teto de 100% da dívida original.</small>`;
+    }
+    jur = `<div style="background:#fef3c7;border-radius:14px;padding:12px;margin-top:10px;color:#78350f">
+      <b>⚠️ Sua fatura sobe ${brl(C)}</b>
+      <div style="margin:8px 0 4px;font-size:.84rem">Em qual cartão você vai passar?</div>
+      <select onchange="ajCartao(this.value)"><option value="">Escolha o cartão</option>${cartoes.map(n => `<option value="${esc(n)}" ${n === nome ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>
+      ${nome ? res : '<small style="display:block;margin-top:6px">Escolha o cartão para ver quanto de juros daria se você não conseguir pagar a fatura inteira.</small>'}</div>`;
+  }
+  const fecha = !falta ? `<div style="background:#ecfdf5;color:#166534;border-radius:14px;padding:12px;margin-top:14px"><b>✅ Com esse plano o mês fecha</b><br><small>Sobram ${brl(c.saldo)} além da reserva de ${brl(a.reserva)}.</small></div>`
+    : `<div style="background:#fee2e2;color:#991b1b;border-radius:14px;padding:12px;margin-top:14px"><b>Ainda faltam ${brl(-c.saldo)} com essas escolhas</b><br><small>Tente cortar mais algum item, reduzir a reserva ou negociar/adiar uma conta com o credor antes do vencimento.</small></div>`;
+  box.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center"><small>Uma ajuda para organizar. Quem decide é você.</small><button class="sec" style="width:auto;padding:6px 10px;font-size:.78rem" onclick="fecharAjuda()">Fechar</button></div>
+    <div style="margin-top:10px;font-size:.88rem">
+      <div style="display:flex;justify-content:space-between"><span>Renda do mês</span><b>${brl(c.renda)}</b></div>
+      <div style="display:flex;justify-content:space-between"><span>🛟 Reserva no Pix</span><b>− ${brl(a.reserva)}</b></div>
+      <div style="display:flex;justify-content:space-between;border-top:1px solid #e2e8f0;margin-top:4px;padding-top:6px"><span>Disponível para contas</span><b>${brl(c.D)}</b></div>
+      <div style="display:flex;justify-content:space-between"><span>Total das contas${c.meta > 0 ? " e meta" : ""}</span><b>${brl(c.need)}</b></div>
+    </div>
+    <div style="margin-top:10px;font-size:.78rem;font-weight:800;color:#64748b">QUANTO DEIXAR DE RESERVA NO PIX</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px">${[0, 300, 500, 1000].map(chipR).join("")}<input type="number" min="0" step="10" placeholder="Outro" onchange="ajReserva(this.value)" style="width:90px;padding:6px"></div>
+    ${ajSecao("1 · Pagar agora (Pix / débito)", c.tot.pix, pixCorpo, "#4f46e5")}
+    ${ajSecao("2 · Passar no cartão", c.tot.cartao, cartCorpo, "#d97706")}
+    ${jur}
+    ${ajSecao("3 · Adiar ou cortar neste mês", c.tot.cortar, cortCorpo, "#64748b")}
+    ${fecha}`;
+}
+
 function render() {
   popularMeses();
   const info = db.meses[mesAtual];
@@ -1612,6 +1766,7 @@ function render() {
   document.getElementById("inpMeta").value = info.meta;
   renderGuardado();
   renderResumoMes(info);
+  renderAjuda();
   renderCalendario(info);
   renderAcumulado();
   atualizarCredito();
@@ -2510,6 +2665,7 @@ Object.assign(window, {
   onFixoTipo,
   onFixoRepete,
   addFixo,
+  abrirAjuda, fecharAjuda, ajReserva, ajSet, ajCartao, ajJuros,
   togglePago,
   editVenc,
   confirmarPagamento,
@@ -3675,7 +3831,7 @@ Object.assign(window, { addVenda, pagarVenda, remVenda, registrarVenda });
 })();
 
 // ===== Atualização automática =====
-const APP_VER = "2026-12-12-58";
+const APP_VER = "2026-12-12-60";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
