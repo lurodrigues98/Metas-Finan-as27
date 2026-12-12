@@ -961,17 +961,48 @@ const MARCAS = [
   ["vivo", "Vivo", "Vi", "#7c3aed", /\bvivo\b/i],
   ["tim", "TIM", "Ti", "#1d4ed8", /\btim\b/i]
 ];
+function _selo(m) {
+  const lg = LOGOS[m[0]];
+  return lg
+    ? '<img class="logo" src="' + lg + '" alt="' + m[1] + '">'
+    : '<span class="logo" style="background:' + m[3] + ';color:' + (m[5] || "#fff") + '">' + m[2] + '</span>';
+}
+function _norm(t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim(); }
+function _dist1(a, b) {
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0, j = 0, d = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; continue; }
+    if (++d > 1) return false;
+    if (a.length > b.length) i++; else if (a.length < b.length) j++; else { i++; j++; }
+  }
+  return d + (a.length - i) + (b.length - j) <= 1;
+}
+let _brandTok = null;
+function _marcaAprox(t) {
+  if (!_brandTok) {
+    _brandTok = [];
+    MARCAS.forEach(m => {
+      new Set([_norm(m[1]).replace(/ /g, ""), _norm(m[0])]).forEach(w => { if (w.length >= 6) _brandTok.push([w, m]); });
+    });
+  }
+  const n = _norm(t), cand = new Set(n.split(" ").concat(n.replace(/ /g, "")));
+  for (const w of cand) {
+    if (w.length < 6) continue;
+    for (const [bw, m] of _brandTok) if (_dist1(w, bw)) return m;
+  }
+  return null;
+}
 function seloMarca(...ts) {
   for (const t of ts) {
     if (!t) continue;
-    for (const m of MARCAS) {
-      if (m[4].test(String(t))) {
-        const lg = LOGOS[m[0]];
-        return lg
-          ? '<img class="logo" src="' + lg + '" alt="' + m[1] + '">'
-          : '<span class="logo" style="background:' + m[3] + ';color:' + (m[5] || "#fff") + '">' + m[2] + '</span>';
-      }
-    }
+    for (const m of MARCAS) if (m[4].test(String(t))) return _selo(m);
+  }
+  for (const t of ts) {
+    if (!t) continue;
+    const m = _marcaAprox(t);
+    if (m) return _selo(m);
   }
   return "";
 }
@@ -3546,7 +3577,7 @@ Object.assign(window, { addVenda, pagarVenda, remVenda, registrarVenda });
 })();
 
 // ===== Atualização automática =====
-const APP_VER = "2026-12-12-52";
+const APP_VER = "2026-12-12-53";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
