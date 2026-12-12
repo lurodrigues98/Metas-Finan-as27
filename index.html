@@ -48,12 +48,15 @@
   .gi span.logo[style*="font-weight:400"]{font-size:1.4rem!important}
   .gi .dot{margin-right:12px}
   .gt{display:flex;flex-direction:column;min-width:0}
-  .gt strong{font-size:1.05rem;overflow-wrap:anywhere}
-  .gt>small{font-size:.82rem;margin-top:2px;color:#475569!important}
+  .gt strong{font-size:1.1rem;font-weight:800;overflow-wrap:anywhere}
+  .gt>small{font-size:.88rem;margin-top:2px;color:#334155!important}
   .gm{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center;margin-top:2px}
-  .gm small{font-size:.8rem}
+  .gm small{font-size:.86rem}
+  .gi small[style*="color:#64748b"],.gi div[style*="color:#64748b"],.gi small[style*="color:#475569"]{color:#334155!important}
+  .gi span[style*="color:#94a3b8"]{color:#475569!important}
+  .gi .v{font-variant-numeric:tabular-nums}
   .gm:empty{display:none}
-  .gi .v{font-size:1.05rem;font-weight:800}
+  .gi .v{font-size:1.1rem;font-weight:800}
   .item:last-child{border-bottom:none}
   .bar-wrap{margin-bottom:10px}
   .bar-head{display:flex;justify-content:space-between;font-size:.84rem;margin-bottom:4px}
@@ -1891,11 +1894,11 @@ function htmlFin(f) {
   const pct = Math.round(n / fin.total * 100);
   const falta = fin.total - n;
   const cor = pct > 85 ? "#16a34a" : "#4f46e5";
-  const est = falta > 0 ? `≈ ${brl(falta * Number(f.valor || 0))} restantes <span style="color:#94a3b8">(estimativa)</span> · termina em ${fmtMes(fin.fim)}` : `Última parcela · termina em ${fmtMes(fin.fim)}`;
+  const est = falta > 0 ? `≈ ${brl(falta * Number(f.valor || 0))} restantes <span style="color:#475569">(estimativa)</span> · termina em ${fmtMes(fin.fim)}` : `Última parcela · termina em ${fmtMes(fin.fim)}`;
   return `<div style="padding:0 0 10px 54px;margin-top:-4px">
-    <div style="display:flex;justify-content:space-between;font-size:.8rem;color:#475569;font-weight:700"><span>Parcela ${n} de ${fin.total}</span><span style="color:${cor}">${pct > 85 && falta > 0 ? "quase lá! " : ""}${pct}%</span></div>
+    <div style="display:flex;justify-content:space-between;font-size:.9rem;color:#334155;font-weight:800"><span>Parcela ${n} de ${fin.total}</span><span style="color:${cor}">${pct > 85 && falta > 0 ? "quase lá! " : ""}${pct}%</span></div>
     <div style="height:8px;border-radius:99px;background:#e2e8f0;overflow:hidden;margin:4px 0"><div style="height:100%;width:${pct}%;background:${cor};border-radius:99px"></div></div>
-    <div style="font-size:.76rem;color:#64748b">${est}</div></div>`;
+    <div style="font-size:.86rem;color:#334155">${est}</div></div>`;
 }
 function prevFin() {
   const pagas = parseInt(document.getElementById("fixoParcAtual").value, 10);
@@ -3876,7 +3879,7 @@ Object.assign(window, { addVenda, pagarVenda, remVenda, registrarVenda });
 })();
 
 // ===== Atualização automática =====
-const APP_VER = "2026-12-12-61";
+const APP_VER = "2026-12-12-62";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
