@@ -429,7 +429,7 @@
         <details style="margin-top:8px;border:1px solid #e2e8f0;border-radius:12px;padding:8px 12px;font-size:.85rem;color:#334155"><summary style="cursor:pointer;font-weight:700">💡 Para que serve "Sem ligação"?</summary>
           <p style="margin:8px 0 4px">Esse menu liga o investimento a uma <b>meta</b> ou a um <b>cofrinho</b> seu. Use quando o dinheiro tem um objetivo, por exemplo uma viagem.</p>
           <p style="margin:4px 0"><b>Exemplo:</b> você tem um CDB de R$ 3.000 guardado para a meta "Viagem". Abra o menu do CDB e escolha 🎯 Viagem. Mais abaixo, em <b>Ligado às metas</b>, o app mostra quanto já está guardado para a viagem naquele investimento, com o rendimento incluído.</p>
-          <ul style="margin:4px 0;padding-left:18px"><li>Se o dinheiro <b>não tem um objetivo</b>, deixe em <b>Sem ligação</b>. Ele continua contando no Patrimônio total.</li><li>A ligação só <b>mostra</b> a relação. Ela não muda o progresso da meta na aba Guardado.</li><li>Você pode trocar ou tirar a ligação quando quiser.</li></ul></details>
+          <ul style="margin:4px 0;padding-left:18px"><li>Se o dinheiro <b>não tem um objetivo</b>, deixe em <b>Sem ligação</b>. Ele continua contando no Patrimônio total.</li><li>Se a ligação for a uma <b>meta</b> (🎯), o valor investido <b>entra na barra da meta</b> na aba Guardado, somado ao que você já guardou nela. Em um <b>cofrinho</b> (🐷), a ligação só mostra a relação.</li><li>Você pode trocar ou tirar a ligação quando quiser.</li></ul></details>
       </div>
       <div class="card">
         <h2>Novo investimento</h2>
@@ -2559,18 +2559,19 @@ function renderObjetivos() {
   const el = $("objLista"); if (!el) return;
   const l = db.objetivos || [];
   el.innerHTML = l.length ? l.map(o => {
-    const pct = o.alvo > 0 ? Math.min(100, o.guardado / o.alvo * 100) : 0;
-    const feito = o.guardado >= o.alvo;
-    const mm = mesesAte(o.prazo), falta = Math.max(0, o.alvo - o.guardado);
+    const inv = (db.invest || []).filter(x => x.liga === "o:" + o.id).reduce((s, x) => s + atualDe(x), 0), tot = num(o.guardado) + inv;
+    const pct = o.alvo > 0 ? Math.min(100, tot / o.alvo * 100) : 0;
+    const feito = tot >= o.alvo;
+    const mm = mesesAte(o.prazo), falta = Math.max(0, o.alvo - tot);
     let info;
     if (feito) info = "🎉 Meta alcançada!";
     else if (o.prazo && mm >= 1) info = `Prazo ${MESES_ABR[+o.prazo.slice(5, 7) - 1]}/${o.prazo.slice(0, 4)} · guarde ${brl(falta / mm)} por mês`;
     else if (o.prazo) info = `Prazo ${o.prazo.slice(5, 7)}/${o.prazo.slice(0, 4)} já passou · faltam ${brl(falta)}`;
     else info = `Faltam ${brl(falta)}`;
     return `<div style="border:1px solid #e2e8f0;border-radius:12px;padding:10px;margin-bottom:10px">
-      <div class="bar-head"><span>${esc(o.emoji || "🎯")} <strong>${esc(o.nome)}</strong></span><span>${brl(o.guardado)} / ${brl(o.alvo)}</span></div>
+      <div class="bar-head"><span>${esc(o.emoji || "🎯")} <strong>${esc(o.nome)}</strong></span><span>${brl(tot)} / ${brl(o.alvo)}</span></div>
       <div class="bar"><div style="width:${pct}%;background:${feito ? "#16a34a" : "#4f46e5"}"></div></div>
-      <p style="font-size:.82rem;color:#475569;margin:6px 0 8px">${info}</p>
+      <p style="font-size:.82rem;color:#475569;margin:6px 0 8px">${info}</p>${inv > 0 ? `<p style="font-size:.78rem;color:#64748b;margin:-2px 0 8px">Guardado ${brl(o.guardado)} + investido ${brl(inv)}</p>` : ""}
       <div class="row" style="margin:0"><input type="number" step="0.01" id="objA_${o.id}" placeholder="Guardar (R$)"><button type="button" style="max-width:90px" onclick="aporteObj('${o.id}')">Guardar</button><button type="button" class="danger" onclick="remObj('${o.id}')">X</button></div>
     </div>`;
   }).join("") : '<p style="font-size:.88rem;color:#64748b;margin:0">Nenhuma meta ainda. Crie a primeira acima.</p>';
@@ -3026,6 +3027,7 @@ async function carregarCdi() {
   CDI.carregando = false;
   if (!CDI.ok) CDI.falhou = Date.now();
   renderInvest();
+  if (typeof renderObjetivos === "function") renderObjetivos();
 }
 function renderInvest() {
   const el = $("invLista"); if (!el) return;
@@ -3199,7 +3201,7 @@ Object.assign(window, { addVenda, pagarVenda, remVenda, registrarVenda });
 })();
 
 // ===== Atualização automática =====
-const APP_VER = "2026-12-12-26";
+const APP_VER = "2026-12-12-27";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
