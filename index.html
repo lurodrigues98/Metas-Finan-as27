@@ -3246,7 +3246,7 @@ function exportarCSV() {
 }
 
 // ---- Compartilhar relatório (PDF) ----
-const SH = { mes: "", res: true, fix: true, fixT: {}, gas: true, gasC: {}, orc: false, ctn: false, blob: null, nome: "", tipos: [], cats: [] };
+const SH = { mes: "", qtd: 1, res: true, fix: true, fixT: {}, gas: true, gasC: {}, orc: false, ctn: false, blob: null, nome: "", tipos: [], cats: [] };
 (function () {
   const d = document.createElement("div");
   d.id = "shBox";
@@ -3257,6 +3257,7 @@ const SH = { mes: "", res: true, fix: true, fixT: {}, gas: true, gasC: {}, orc: 
     const t = e.target, k = t.dataset.k;
     if (!k) return;
     if (k === "mes") { SH.mes = t.value; SH.fixT = {}; SH.gasC = {}; }
+    else if (k === "qtd") { SH.qtd = Number(t.value) || 1; SH.fixT = {}; SH.gasC = {}; }
     else if (k === "fixT") SH.fixT[SH.tipos[t.dataset.i]] = t.checked;
     else if (k === "gasC") SH.gasC[SH.cats[t.dataset.i]] = t.checked;
     else SH[k] = t.checked;
@@ -3264,21 +3265,23 @@ const SH = { mes: "", res: true, fix: true, fixT: {}, gas: true, gasC: {}, orc: 
   };
 })();
 function abrirCompartilhar() {
-  SH.mes = mesAtual; SH.fixT = {}; SH.gasC = {}; SH.blob = null;
+  SH.mes = mesAtual; SH.qtd = 1; SH.fixT = {}; SH.gasC = {}; SH.blob = null;
   shMontar();
   $("shBox").style.display = "flex";
 }
 function shMontar() {
   const meses = Object.keys(db.meses).sort();
-  const info = db.meses[SH.mes] || { fixos: [], gastos: [], orc: {} };
-  SH.tipos = [...new Set((info.fixos || []).map(tipoDoFixo))];
-  SH.cats = [...new Set((info.gastos || []).map(g => g.cat))];
+  const msSel = shMeses();
+  SH.tipos = [...new Set(msSel.flatMap(m => (db.meses[m].fixos || []).map(tipoDoFixo)))];
+  SH.cats = [...new Set(msSel.flatMap(m => (db.meses[m].gastos || []).map(g => g.cat)))];
   SH.tipos.forEach(t => { if (SH.fixT[t] === undefined) SH.fixT[t] = true; });
   SH.cats.forEach(c => { if (SH.gasC[c] === undefined) SH.gasC[c] = true; });
   const ck = (k, on, txt, extra) => '<label class="shLn" style="margin:0;font-weight:' + (extra ? 500 : 700) + '"><input type="checkbox" data-k="' + k + '"' + (extra ? ' data-i="' + extra + '"' : "") + (on ? " checked" : "") + '>' + txt + '</label>';
   const sub = (k, arr, map, nomeFn) => arr.map((x, i) => '<div class="shSub">' + ck(k, map[x], nomeFn(x), String(i)).replace('data-i="' + i + '"', 'data-i="' + i + '"') + '</div>').join("");
   $("shBody").innerHTML =
-    '<div class="card"><label>Mês</label><select data-k="mes">' + meses.map(m => '<option value="' + m + '"' + (m === SH.mes ? " selected" : "") + '>' + m + '</option>').join("") + '</select></div>' +
+    '<div class="card"><label>A partir de</label><select data-k="mes">' + meses.map(m => '<option value="' + m + '"' + (m === SH.mes ? " selected" : "") + '>' + fmtMes(m) + '</option>').join("") + '</select>' +
+    '<label style="margin-top:10px;display:block">Quantos meses quer compartilhar?</label><select data-k="qtd">' + [1, 2, 3, 4, 5, 6, 9, 12].map(n => '<option value="' + n + '"' + (n === SH.qtd ? " selected" : "") + '>' + n + (n === 1 ? " mês" : " meses") + '</option>').join("") + '</select>' +
+    '<p style="font-size:.84rem;color:#475569;margin:8px 0 0">' + (msSel.length > 1 ? "Vai incluir: <b>" + fmtMes(msSel[0]) + " a " + fmtMes(msSel[msSel.length - 1]) + "</b> (" + msSel.length + " meses)." : "Vai incluir: <b>" + fmtMes(msSel[0] || SH.mes) + "</b>.") + (msSel.length < SH.qtd ? ' <span style="color:#b45309">Só existem ' + msSel.length + " meses criados a partir deste. Os meses futuros aparecem depois que você os abre no app.</span>" : "") + '</p></div>' +
     '<div class="card"><h2>O que enviar?</h2><p style="font-size:.84rem;color:#475569;margin:-4px 0 8px">Marque só o que quer mostrar. Quem receber vê apenas o que estiver marcado.</p>' +
     ck("res", SH.res, "📊 Resumo do mês") +
     ck("fix", SH.fix, "🧾 Contas fixas") + (SH.fix ? sub("fixT", SH.tipos, SH.fixT, t => (EMO_T[t] || "") + " " + t) : "") +
@@ -3290,7 +3293,31 @@ function shMontar() {
     '<button class="sec" style="margin-top:8px" onclick="shImprimir()">🖨️ Imprimir / salvar como PDF</button></div>' +
     '<div class="card"><h2>Prévia</h2><div id="shPrev">' + relHtml() + '</div></div>';
 }
+function shMeses() {
+  const todos = Object.keys(db.meses).sort();
+  let i = todos.indexOf(SH.mes); if (i < 0) i = 0;
+  return todos.slice(i, i + Math.max(1, Math.min(24, SH.qtd || 1)));
+}
 function relHtml() {
+  const ms = shMeses();
+  if (ms.length <= 1) return relHtml1();
+  const orig = SH.mes, R = brl;
+  const th = 'style="text-align:left;padding:6px;border-bottom:2px solid #cbd5e1;font-size:12px;color:#475569"';
+  const thr = 'style="text-align:right;padding:6px;border-bottom:2px solid #cbd5e1;font-size:12px;color:#475569"';
+  const td = 'style="padding:6px;border-bottom:1px solid #e2e8f0;font-size:12px"';
+  const tdr = 'style="padding:6px;border-bottom:1px solid #e2e8f0;font-size:12px;text-align:right;white-space:nowrap"';
+  let h = '<div style="font-family:Arial,Helvetica,sans-serif;color:#1e293b;width:100%"><div style="background:#4f46e5;color:#fff;border-radius:10px;padding:14px 16px;margin-bottom:6px"><div style="font-size:20px;font-weight:700">Minhas Finanças</div><div style="font-size:13px;opacity:.9">Relatório de ' + fmtMes(ms[0]) + ' a ' + fmtMes(ms[ms.length - 1]) + ' (' + ms.length + ' meses)</div></div>';
+  if (SH.res) {
+    let tr = 0, tf = 0, tg = 0, tm = 0, tfl = 0;
+    const linhas = ms.map(m => { const c = calcularAcumuladoAte(m), inf = db.meses[m]; tr += Number(inf.renda || 0); tf += c.fixos; tg += c.gastosTotal; tm += Number(inf.meta || 0); tfl += c.fluxo; return '<tr><td ' + td + '>' + fmtMes(m) + '</td><td ' + tdr + '>' + R(inf.renda) + '</td><td ' + tdr + '>' + R(c.fixos) + '</td><td ' + tdr + '>' + R(c.gastosTotal) + '</td><td ' + tdr + '>' + R(inf.meta) + '</td><td ' + tdr + '><b>' + R(c.fluxo) + '</b></td></tr>'; }).join("");
+    h += '<div style="font-size:15px;font-weight:700;margin:16px 0 6px;color:#4f46e5">📊 Comparativo dos meses</div><table style="width:100%;border-collapse:collapse"><tr><th ' + th + '>Mês</th><th ' + thr + '>Renda</th><th ' + thr + '>Contas fixas</th><th ' + thr + '>Gastos lançados</th><th ' + thr + '>Meta</th><th ' + thr + '>Fluxo</th></tr>' + linhas +
+      '<tr><td ' + td + '><b>Total</b></td><td ' + tdr + '><b>' + R(tr) + '</b></td><td ' + tdr + '><b>' + R(tf) + '</b></td><td ' + tdr + '><b>' + R(tg) + '</b></td><td ' + tdr + '><b>' + R(tm) + '</b></td><td ' + tdr + '><b>' + R(tfl) + '</b></td></tr></table>';
+  }
+  ms.forEach(m => { SH.mes = m; h += '<div style="page-break-before:always;margin-top:14px">' + relHtml1() + '</div>'; });
+  SH.mes = orig;
+  return h + '</div>';
+}
+function relHtml1() {
   const info = db.meses[SH.mes]; if (!info) return "";
   const R = brl;
   const th = 'style="text-align:left;padding:6px;border-bottom:2px solid #cbd5e1;font-size:12px;color:#475569"';
@@ -3368,7 +3395,7 @@ async function shGerar() {
   try {
     await carregarLib();
     SH.blob = await window.html2pdf().set({ margin: [10, 8, 10, 8], image: { type: "jpeg", quality: 0.95 }, html2canvas: { scale: 2, backgroundColor: "#fff" }, jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }, pagebreak: { mode: ["css", "legacy"] } }).from(wrap).outputPdf("blob");
-    SH.nome = "Relatorio-" + SH.mes + ".pdf";
+    { const ms = shMeses(); SH.nome = "Relatorio-" + SH.mes + (ms.length > 1 ? "-a-" + ms[ms.length - 1] : "") + ".pdf"; }
     aviso("PDF pronto. Toque em Compartilhar.");
   } catch (e) {
     SH.blob = null;
@@ -4112,7 +4139,7 @@ Object.assign(window, { addVenda, pagarVenda, remVenda, registrarVenda });
 })();
 
 // ===== Atualização automática =====
-const APP_VER = "2026-12-12-67";
+const APP_VER = "2026-12-12-68";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
