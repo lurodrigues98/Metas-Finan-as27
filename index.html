@@ -2191,6 +2191,7 @@ body.oculta strong,body.oculta .v,body.oculta #calTotal,body.oculta #calForma,bo
 // ---- Aviso de vencimentos ----
 function toggleVenc() { window.__vencAberto = !window.__vencAberto; alertaVenc(); }
 window.toggleVenc = toggleVenc;
+function corVenc(d) { return d < 0 ? "#991b1b" : d === 0 ? "#dc2626" : d === 1 ? "#ea580c" : d <= 3 ? "#b45309" : "#1d4ed8"; }
 function alertaVenc() {
   let el = document.getElementById("alertaVenc");
   if (!el) {
@@ -2209,10 +2210,10 @@ function alertaVenc() {
     if (d <= 5) L.push({ f, d });
   });
   L.sort((a, b) => a.d - b.d);
-  if (!L.length) { el.innerHTML = ""; return; }
+  if (!L.length) { el.innerHTML = '<div style="background:#f0fdf4;border:1px solid #86efac;border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:.88rem;color:#166534">✅ <b>Vencimentos próximos:</b> nenhuma conta a vencer nos próximos 5 dias.</div>'; return; }
   const txt = d => d < 0 ? "venceu há " + (-d) + (d === -1 ? " dia" : " dias") : d === 0 ? "vence hoje" : d === 1 ? "vence amanhã" : "vence em " + d + " dias";
   const ab = !!window.__vencAberto;
-  const corpo = L.slice(0, 5).map(o => '<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0;color:' + (o.d < 0 ? "#b91c1c" : "#9a3412") + '"><span>' + (seloMarca(o.f.nome, o.f.cartao) || "") + esc(o.f.nome) + ' · ' + txt(o.d) + '</span><b class="v">' + brl(o.f.valor) + '</b></div>').join("") +
+  const corpo = L.slice(0, 5).map(o => '<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0;color:' + corVenc(o.d) + '"><span>' + (seloMarca(o.f.nome, o.f.cartao) || "") + esc(o.f.nome) + ' · ' + txt(o.d) + '</span><b class="v">' + brl(o.f.valor) + '</b></div>').join("") +
     (L.length > 5 ? '<div style="color:#64748b;margin-top:2px">e mais ' + (L.length - 5) + '…</div>' : "") +
     '<button type="button" class="sec" style="margin-top:8px;padding:7px 10px;font-size:.82rem" onclick="setTab(\'fixos\')">Ver em Fixos & Orçamento</button>';
   el.innerHTML = '<div style="background:#fff7ed;border:1px solid #fdba74;border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:.88rem"><div role="button" tabindex="0" aria-expanded="' + ab + '" onclick="toggleVenc()" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleVenc()}" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;user-select:none"><b>⏰ Vencimentos próximos (' + L.length + ')</b><span style="color:#9a3412;transition:transform .15s;transform:rotate(' + (ab ? 0 : -90) + 'deg)">▾</span></div>' + (ab ? '<div style="margin-top:6px">' + corpo + '</div>' : "") + '</div>';
@@ -3075,7 +3076,7 @@ Object.assign(window, { addVenda, pagarVenda, remVenda, registrarVenda });
 })();
 
 // ===== Atualização automática =====
-const APP_VER = "2026-12-11-18";
+const APP_VER = "2026-12-12-20";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
