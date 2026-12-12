@@ -333,6 +333,7 @@
             <input type="number" step="0.01" id="inpMeta" onchange="salvarRendaMeta()">
           </div>
         </div>
+        <p id="metaHint" class="hidden" style="font-size:.84rem;color:#166534;background:#ecfdf5;border-radius:10px;padding:8px 10px;margin:10px 0 0"></p>
         <div id="resumoMes" style="margin-top:14px;font-size:.9rem"></div>
         <button id="btnSug" class="sec hidden" style="margin-top:8px" onclick="usarSugestao()"></button>
         <button id="btnMetaOk" class="sec" style="margin-top:10px" onclick="toggleMetaOk(mesAtual)">Consegui guardar a meta deste mês</button>
@@ -368,6 +369,38 @@
         </div>
         <div class="row">
           <select id="fixoCartao" class="hidden"></select>
+        </div>
+        <div id="boxGuard" class="hidden">
+          <div class="row">
+            <select id="fixoGuardDest">
+              <option value="reserva">🛟 Reserva de emergência</option>
+              <option value="casa">🏡 Casa / objetivo</option>
+              <option value="ipva">🚗 IPVA do ano que vem</option>
+              <option value="viagem">✈️ Viagem</option>
+              <option value="outro">🎯 Outro objetivo</option>
+            </select>
+          </div>
+          <div class="row">
+            <select id="fixoGuardOnde" onchange="onGuardOnde()">
+              <option value="banco">🏦 Banco (caixinha / cofrinho)</option>
+              <option value="poupanca">🐖 Poupança</option>
+              <option value="invest">📈 Investimento (CDB, Tesouro…)</option>
+              <option value="casa">💵 Dinheiro em casa / só guardar</option>
+            </select>
+          </div>
+          <div id="guardBancoBox">
+            <small style="font-weight:700;color:#334155">Em qual banco?</small>
+            <div id="guardBancoChips" style="display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 8px"></div>
+            <input type="hidden" id="fixoGuardBanco">
+          </div>
+          <div class="row" id="guardInvRow">
+            <select id="fixoGuardInv" onchange="onGuardInv()"></select>
+          </div>
+          <div id="boxGuardNovo" class="hidden">
+            <div class="row"><input type="text" id="fixoGuardNome" placeholder="Nome (ex.: Caixinha Reserva)"></div>
+            <div class="row"><select id="fixoGuardTipo" class="hidden"></select><input type="number" step="1" id="fixoGuardCdi" placeholder="% do CDI (ex.: 100), se souber"></div>
+          </div>
+          <p style="font-size:.84rem;color:#475569;background:#ecfdf5;border-radius:10px;padding:10px;margin:0 0 8px">💰 <b>Guardar primeiro:</b> esse valor entra nas contas do mês como uma conta. Ao tocar em "Guardado", o valor entra no lugar escolhido e você acompanha o rendimento (estimativa pelo CDI). Escolha o dia e repita todo mês.</p>
         </div>
         <div id="boxFin" class="hidden">
           <div class="row">
@@ -665,8 +698,8 @@ const CORES = {
   assinaturas: "#c026d3",
   carro: "#0f766e"
 };
-const TIPOS_FIXO = ["Telefone", "Aluguel", "Carro", "Empresário", "Cartão de crédito", "Assinaturas", "Empréstimos", "Financiamento", "Seguro", "Compras online", "Outros"];
-const EMO_T = {"Telefone":"📱","Aluguel":"🏠","Carro":"🚗","Empresário":"💼","Cartão de crédito":"💳","Assinaturas":"🎬","Empréstimos":"🏦","Financiamento":"🏠","Seguro":"🛡️","Compras online":"🛒","Outros":"✨","Outras contas":"📦"};
+const TIPOS_FIXO = ["Guardar", "Telefone", "Aluguel", "Carro", "Empresário", "Cartão de crédito", "Assinaturas", "Empréstimos", "Financiamento", "Seguro", "Compras online", "Outros"];
+const EMO_T = {"Guardar":"💰","Telefone":"📱","Aluguel":"🏠","Carro":"🚗","Empresário":"💼","Cartão de crédito":"💳","Assinaturas":"🎬","Empréstimos":"🏦","Financiamento":"🏠","Seguro":"🛡️","Compras online":"🛒","Outros":"✨","Outras contas":"📦"};
 const CARTOES = {
   "Nubank": "#820ad1",
   "Neon": "#0891b2",
@@ -1599,7 +1632,7 @@ function calcularAcumuladoAte(alvo) {
     const orcTotal = Object.values(info.orc || {}).reduce((s, x) => s + Number(x || 0), 0);
     const gastosTotal = (info.gastos || []).filter(x => !x.noFixo).reduce((s, x) => s + Number(x.valor || 0), 0);
     const custoVariavel = gastosTotal > 0 ? Math.max(orcTotal, gastosTotal) : orcTotal;
-    const fluxo = Number(info.renda || 0) - (fixos + custoVariavel + Number(info.meta || 0));
+    const fluxo = Number(info.renda || 0) - (fixos + custoVariavel + metaRestante(info));
     saldo += fluxo;
     if (m === alvo) return { fluxo, saldo, fixos, orcTotal, gastosTotal, custoVariavel };
   }
@@ -1618,6 +1651,7 @@ function ajDb() {
 function ajPmt(c, i, n) { return i > 0 ? c * i / (1 - Math.pow(1 + i, -n)) : c / n; }
 function ajRank(f) {
   const t = tipoDoFixo(f), n = (f.nome || "").toLowerCase();
+  if (f.guarda) return 2;
   if (/alug|luz|energia|[aá]gua|\bg[aá]s\b|internet|condom|escola|faculdade|plano de sa|sa[uú]de|mercado|farm/.test(n)) return 1;
   return { "Aluguel": 1, "Carro": 2, "Financiamento": 2, "Empréstimos": 2, "Cartão de crédito": 2, "Empresário": 2, "Seguro": 3, "Telefone": 3, "Outros": 4, "Outras contas": 4, "Assinaturas": 5, "Compras online": 5 }[t] || 4;
 }
@@ -1627,7 +1661,7 @@ function ajLivreCartoes() {
 function ajCalcular() {
   const info = db.meses[mesAtual], a = ajDb();
   const calc = calcularAcumuladoAte(mesAtual);
-  const renda = Number(info.renda || 0), meta = Number(info.meta || 0);
+  const renda = Number(info.renda || 0), meta = metaRestante(info);
   const itens = [];
   (info.fixos || []).forEach((f, i) => {
     if (f.pago) return;
@@ -1775,6 +1809,9 @@ function render() {
 
   document.getElementById("inpRenda").value = info.renda;
   document.getElementById("inpMeta").value = info.meta;
+  const gt = guardarTotalMes(info), mh = document.getElementById("metaHint");
+  mh.classList.toggle("hidden", !(gt > 0));
+  if (gt > 0) mh.innerHTML = "💰 Você já guarda <b>" + brl(gt) + "</b> pelas contas fixas (Guardar primeiro). Esse valor conta como parte da meta, sem somar duas vezes.";
   renderGuardado();
   renderResumoMes(info);
   renderAjuda();
@@ -1847,10 +1884,10 @@ function htmlItemFixo(f, i) {
   const selo = f.cartao ? ` <small style="background:${corCartao(f.cartao)};color:#fff;padding:1px 7px;border-radius:999px;font-weight:700">${esc(f.cartao)}</small>` : "";
   return `
     <div class="item gi">
-      <div>${f.fin ? iconeFin(f) : (seloMarca(f.nome, f.cartao) || iconeTipo(tipoDoFixo(f)))}<span class="gt" style="${f.pago ? "text-decoration:line-through;color:#94a3b8" : ""}"><strong>${esc(f.nome)}</strong><span class="gm">${selo}${venc}${rec}</span></span></div>
+      <div>${f.fin ? iconeFin(f) : f.guarda ? iconeGuarda(f) : (seloMarca(f.nome, f.cartao) || iconeTipo(tipoDoFixo(f)))}<span class="gt" style="${f.pago ? "text-decoration:line-through;color:#94a3b8" : ""}"><strong>${esc(f.nome)}</strong><span class="gm">${f.guarda ? `<small>${esc((GUARD_DEST[f.guarda.dest] || GUARD_DEST.reserva)[1])}${f.guarda.inv && (db.invest || []).find(y => y.id === f.guarda.inv) ? " · 📈 " + esc((db.invest.find(y => y.id === f.guarda.inv)).nome) : ""}</small>` : ""}${selo}${venc}${rec}</span></span></div>
       <div style="display:flex;gap:8px;align-items:center">
         <strong class="v">${brl(f.valor)}</strong>
-        <button class="${f.pago ? "ok" : "sec"}" style="width:auto;padding:6px 10px;font-size:.8rem" onclick="togglePago(${i})">${f.pago ? "✓ Pago" + (f.formaPag ? " · " + FORMAS_PAG[f.formaPag] : "") : (picking ? "Cancelar" : "Não pago")}</button>
+        <button class="${f.pago ? "ok" : "sec"}" style="width:auto;padding:6px 10px;font-size:.8rem" onclick="togglePago(${i})">${f.guarda ? (f.pago ? "✓ Guardado" : "Não guardei") : f.pago ? "✓ Pago" + (f.formaPag ? " · " + FORMAS_PAG[f.formaPag] : "") : (picking ? "Cancelar" : "Não pago")}</button>
         <button class="sec" style="width:auto;padding:6px 9px;font-size:.8rem" onclick="abrirEdFixo(${i})" title="Editar">✏️</button>
         <button class="danger" onclick="remFixo(${i})">X</button>
       </div>
@@ -1924,6 +1961,116 @@ function iconeFin(f) {
   if (!marca) return '<span class="logo" style="background:#4f46e522;box-shadow:0 0 0 1px #4f46e566;font-size:1.1rem;font-weight:400">' + e + '</span>';
   return '<span style="position:relative;display:inline-block;vertical-align:middle">' + marca + '<span style="position:absolute;right:4px;bottom:-4px;background:#fff;border-radius:99px;font-size:.72rem;line-height:1;padding:2px;box-shadow:0 0 0 1px #e2e8f0">' + e + '</span></span>';
 }
+const GUARD_DEST = { reserva: ["🛟", "Reserva de emergência"], casa: ["🏡", "Casa / objetivo"], ipva: ["🚗", "IPVA do ano que vem"], viagem: ["✈️", "Viagem"], outro: ["🎯", "Outro objetivo"] };
+function guardarTotalMes(info) {
+  return ((info && info.fixos) || []).filter(f => f.guarda).reduce((x, f) => x + Number(f.valor || 0), 0);
+}
+function metaRestante(info) { return Math.max(0, Number((info && info.meta) || 0) - guardarTotalMes(info)); }
+function iconeGuarda(f) {
+  const e = (GUARD_DEST[f.guarda && f.guarda.dest] || GUARD_DEST.reserva)[0];
+  const b = f.guarda && f.guarda.banco ? seloMarca(f.guarda.banco) : "";
+  if (!b) return '<span class="logo" style="background:#16a34a22;box-shadow:0 0 0 1px #16a34a66;font-size:1.1rem;font-weight:400">' + e + '</span>';
+  return '<span style="position:relative;display:inline-block;vertical-align:middle">' + b + '<span style="position:absolute;right:4px;bottom:-4px;background:#fff;border-radius:99px;font-size:.72rem;line-height:1;padding:2px;box-shadow:0 0 0 1px #e2e8f0">' + e + '</span></span>';
+}
+function montarGuardInv() {
+  const el = document.getElementById("fixoGuardInv"); if (!el) return;
+  const atual = el.value;
+  el.innerHTML = '<option value="__novo__">➕ Criar novo (nome e rendimento)</option>' +
+    (db.invest || []).map(x => `<option value="${esc(x.id)}">📈 ${esc(x.nome)} (${esc(x.tipo || "")})</option>`).join("");
+  if ([...el.options].some(o => o.value === atual)) el.value = atual;
+  const t = document.getElementById("fixoGuardTipo");
+  if (t && !t.options.length) { t.innerHTML = Object.keys(TIPOS_INV).map(k => `<option>${k}</option>`).join(""); t.value = "CDB"; }
+  montarGuardBanco(); onGuardOnde();
+}
+function montarGuardBanco() {
+  const box = document.getElementById("guardBancoChips"); if (!box) return;
+  const at = document.getElementById("fixoGuardBanco").value;
+  box.innerHTML = nomesCartoes().map(n => `<span class="cchip${at === n ? " on" : ""}" data-v="${esc(n)}" onclick="escolherGuardBanco(this.dataset.v)">${seloMarca(n)}${esc(n)}</span>`).join("");
+}
+function escolherGuardBanco(v) {
+  const h = document.getElementById("fixoGuardBanco");
+  h.value = h.value === v ? "" : v;
+  montarGuardBanco();
+}
+function onGuardOnde() {
+  const onde = document.getElementById("fixoGuardOnde").value;
+  const casa = onde === "casa";
+  document.getElementById("guardBancoBox").classList.toggle("hidden", casa);
+  document.getElementById("guardInvRow").classList.toggle("hidden", casa);
+  document.getElementById("fixoGuardTipo").classList.toggle("hidden", onde !== "invest");
+  onGuardInv();
+}
+function onGuardInv() {
+  const el = document.getElementById("fixoGuardInv");
+  const casa = document.getElementById("fixoGuardOnde").value === "casa";
+  document.getElementById("boxGuardNovo").classList.toggle("hidden", casa || !el || el.value !== "__novo__");
+}
+function aplicarNoInvest(id, v) {
+  const x = (db.invest || []).find(y => y.id === id); if (!x) return false;
+  if (num(x.cdi) > 0 && !CDI.ok) { aviso("Ainda não consegui buscar o CDI para calcular o rendimento. Tente de novo em instantes."); return null; }
+  const base = atualDe(x);
+  x.aplicado = Math.round((num(x.aplicado) + v) * 100) / 100;
+  x.atual = Math.round((base + v) * 100) / 100; x.data = hojeISO(); db.investAtual = hojeISO();
+  db.aportes = db.aportes || {}; db.aportes[mesAtual] = Math.round((num(db.aportes[mesAtual]) + v) * 100) / 100;
+  return true;
+}
+function tirarDoInvest(id, v, mes) {
+  const x = (db.invest || []).find(y => y.id === id); if (!x) return;
+  const base = atualDe(x);
+  x.aplicado = Math.max(0, Math.round((num(x.aplicado) - v) * 100) / 100);
+  x.atual = Math.max(0, Math.round((base - v) * 100) / 100); x.data = hojeISO(); db.investAtual = hojeISO();
+  db.aportes = db.aportes || {}; db.aportes[mes] = Math.max(0, Math.round((num(db.aportes[mes]) - v) * 100) / 100);
+}
+function setReservaMeses(n) { db.reservaMeses = n; salvarDados(); render(); }
+function htmlReservaEmerg(info) {
+  const ids = new Set(); let casa = false, mensal = 0;
+  Object.values(db.meses).forEach(mm => (mm.fixos || []).forEach(f => {
+    if (f.guarda && f.guarda.dest === "reserva") {
+      if (f.guarda.inv && (db.invest || []).some(y => y.id === f.guarda.inv)) ids.add(f.guarda.inv); else casa = true;
+    }
+  }));
+  (info.fixos || []).forEach(f => { if (f.guarda && f.guarda.dest === "reserva") mensal += Number(f.valor || 0); });
+  if (!ids.size && !casa) return "";
+  let total = casa ? num(db.reserva) : 0;
+  ids.forEach(id => { total += atualDe((db.invest || []).find(y => y.id === id)); });
+  const calc = calcularAcumuladoAte(mesAtual);
+  const gasto = Math.max(0, calc.fixos - guardarTotalMes(info)) + calc.custoVariavel;
+  const metaM = num(db.reservaMeses) || 6, alvo = gasto * metaM;
+  const cob = gasto > 0 ? total / gasto : 0, pct = alvo > 0 ? Math.min(100, total / alvo * 100) : 0;
+  const falta = Math.max(0, alvo - total);
+  const prazo = mensal > 0 && falta > 0 ? "Guardando " + brl(mensal) + " por mês, você chega lá em cerca de " + Math.ceil(falta / mensal) + " meses." : (falta <= 0 && alvo > 0 ? "🎉 Meta da reserva alcançada!" : "");
+  const chip = n => `<button type="button" onclick="setReservaMeses(${n})" style="width:auto;padding:4px 10px;font-size:.76rem;border-radius:99px;border:1px solid ${metaM === n ? "#4f46e5" : "#cbd5e1"};background:${metaM === n ? "#4f46e5" : "#fff"};color:${metaM === n ? "#fff" : "#475569"};font-weight:700">${n} meses</button>`;
+  return `<div style="margin:4px 0 10px 54px;padding:10px;border-radius:12px;background:#f0fdf4;color:#14532d;font-size:.86rem">
+    <b>🛟 Reserva de emergência: ${brl(total)}</b>
+    <div style="height:9px;border-radius:99px;background:#dcfce7;overflow:hidden;margin:6px 0"><div style="height:100%;width:${pct}%;background:#16a34a"></div></div>
+    ${gasto > 0 ? `Cobre <b>${cob.toFixed(2).replace(".", ",")} mês</b> dos seus gastos (${brl(gasto)}). Meta: <b>${metaM} meses = ${brl(alvo)}</b>.` : "Cadastre seus gastos para calcular a meta."}
+    ${prazo ? "<br>" + prazo : ""}
+    <div style="display:flex;gap:6px;margin-top:6px;align-items:center;flex-wrap:wrap"><small>Meta:</small>${[3, 6, 12].map(chip).join("")}</div></div>`;
+}
+function toggleGuardado(idx) {
+  const f = db.meses[mesAtual].fixos[idx]; if (!f) return;
+  if (!f.pago) {
+    const v = Number(f.valor || 0), inv = f.guarda.inv && (db.invest || []).some(y => y.id === f.guarda.inv) ? f.guarda.inv : "";
+    if (inv) {
+      const r = aplicarNoInvest(inv, v);
+      if (r === null) return;
+      f.guardadoInv = inv; f.guardadoMes = mesAtual;
+      aviso(brl(v) + " aplicados em " + (db.invest.find(y => y.id === inv) || {}).nome + "!");
+    } else {
+      db.reserva = Number(db.reserva || 0) + v;
+      delete f.guardadoInv;
+      aviso(brl(v) + " somados ao que você tem guardado!");
+    }
+    f.pago = true; f.guardado = v;
+  } else {
+    const v = Number(f.guardado || f.valor || 0);
+    if (f.guardadoInv) tirarDoInvest(f.guardadoInv, v, f.guardadoMes || mesAtual);
+    else db.reserva = Number(db.reserva || 0) - v;
+    f.pago = false; f.guardado = 0; delete f.guardadoInv; delete f.guardadoMes;
+    aviso("Marcação desfeita.");
+  }
+  salvarDados(); render();
+}
 function iconeTipo(t) {
   const e = EMO_T[t];
   if (!e) return "";
@@ -1944,9 +2091,9 @@ function htmlFixos(info) {
     const tot = idxs.reduce((s, i) => s + Number(fixos[i].valor || 0), 0);
     return `
       <div style="display:flex;justify-content:space-between;align-items:center;margin:14px 0 4px;padding-bottom:4px;border-bottom:2px solid #e2e8f0;font-weight:800;color:#334155">
-        <span>${EMO_T[t] || ""} ${t}${t === "Financiamento" ? ' <small style="font-weight:600;color:#64748b">total por mês</small>' : ""}</span><span>${brl(tot)}</span>
+        <span>${EMO_T[t] || ""} ${t === "Guardar" ? "Guardar primeiro" : t}${t === "Financiamento" ? ' <small style="font-weight:600;color:#64748b">total por mês</small>' : ""}</span><span>${brl(tot)}</span>
       </div>
-      ${idxs.map(i => htmlItemFixo(fixos[i], i)).join("")}`;
+      ${idxs.map(i => htmlItemFixo(fixos[i], i)).join("")}${t === "Guardar" ? (() => { const g = idxs.filter(i => fixos[i].pago).reduce((x, i) => x + Number(fixos[i].valor || 0), 0); const pc = tot > 0 ? Math.round(g / tot * 100) : 0; return `<div style="padding:2px 0 8px 54px;font-size:.86rem;color:#334155"><b>Guardado este mês: ${brl(g)} de ${brl(tot)}</b><div style="height:8px;border-radius:99px;background:#e2e8f0;overflow:hidden;margin-top:4px"><div style="height:100%;width:${pc}%;background:#16a34a"></div></div></div>` + [...new Set(idxs.map(i => fixos[i].guarda && fixos[i].guarda.inv).filter(Boolean))].map(id => { const x = (db.invest || []).find(y => y.id === id); if (!x) return ""; const at = atualDe(x), ap = num(x.aplicado), g = at - ap; return `<div style="margin:2px 0 8px 54px;padding:8px 10px;border-radius:10px;background:#ecfdf5;font-size:.84rem;color:#166534"><b>📈 ${esc(x.nome)}</b><br>Aplicado ${brl(ap)} · Hoje ${brl(at)} · <b>${g >= 0 ? "Rendeu " : "Variou "}${brl(g)}</b>${num(x.cdi) > 0 ? ` <small>(${num(x.cdi)}% do CDI, estimativa)</small>` : ""}</div>`; }).join("") + htmlReservaEmerg(info); })() : ""}`;
   }).join("");
 }
 
@@ -2021,7 +2168,7 @@ function montarCartoes() {
   montarChipsCartao();
   document.getElementById("fixoTipo").innerHTML =
     '<option value="">Tipo da conta</option>' +
-    TIPOS_FIXO.map(t => `<option value="${t}">${EMO_T[t] || ""} ${t}</option>`).join("");
+    TIPOS_FIXO.map(t => `<option value="${t}">${EMO_T[t] || ""} ${t === "Guardar" ? "Guardar (pagar a mim mesma)" : t}</option>`).join("");
   document.getElementById("fixoCartao").innerHTML =
     '<option value="">Selecione o banco</option>' +
     nomesCartoes().map(n => `<option value="${n}">${n}</option>`).join("");
@@ -2168,6 +2315,14 @@ function onFixoTipo() {
   const credAss = assin && document.getElementById("fixoFormaAss").value === "credito";
   document.getElementById("boxAssForma").classList.toggle("hidden", !assin);
   document.getElementById("avisoAss").classList.toggle("hidden", !assin);
+  const guard = tipo === "Guardar";
+  document.getElementById("boxGuard").classList.toggle("hidden", !guard);
+  if (guard) montarGuardInv();
+  if (guard && _ultTipoFixo !== "Guardar") {
+    document.getElementById("fixoRepete").value = "ate";
+    document.getElementById("fixoAte").value = somaMes(mesAtual, 11);
+    onFixoRepete();
+  }
   const fin = tipo === "Financiamento";
   document.getElementById("boxFin").classList.toggle("hidden", !fin);
   document.getElementById("rowRepete").classList.toggle("hidden", fin);
@@ -2216,6 +2371,25 @@ function addFixo() {
   const f = { nome, valor, pago: false };
   if (tipo) f.tipo = tipo;
   if (ehFin && banco) f.banco = banco;
+  if (tipo === "Guardar") {
+    const onde = document.getElementById("fixoGuardOnde").value || "casa";
+    const bancoG = document.getElementById("fixoGuardBanco").value;
+    f.guarda = { dest: document.getElementById("fixoGuardDest").value || "reserva", onde };
+    if (onde !== "casa") {
+      if (onde === "banco" && !bancoG) { aviso("Escolha em qual banco fica guardado."); return; }
+      if (bancoG) f.guarda.banco = bancoG;
+      const gi = document.getElementById("fixoGuardInv").value;
+      if (gi === "__novo__") {
+        const gn = document.getElementById("fixoGuardNome").value.trim().slice(0, 40) || ((onde === "poupanca" ? "Poupança" : onde === "banco" ? "Caixinha" : "Investimento") + (bancoG ? " " + bancoG : ""));
+        const tipoInv = onde === "banco" ? "Caixinha/Cofrinho" : onde === "poupanca" ? "Poupança" : (document.getElementById("fixoGuardTipo").value || "Outros");
+        const novoId = "i" + Date.now().toString(36);
+        (db.invest = db.invest || []).push({ id: novoId, tipo: tipoInv, nome: gn, banco: bancoG || "", aplicado: 0, atual: 0, liga: "", cdi: Math.max(0, parseFloat(document.getElementById("fixoGuardCdi").value) || 0), data: hojeISO() });
+        db.investAtual = db.investAtual || hojeISO();
+        document.getElementById("fixoGuardNome").value = ""; document.getElementById("fixoGuardCdi").value = ""; document.getElementById("fixoGuardBanco").value = "";
+        f.guarda.inv = novoId;
+      } else if (gi) f.guarda.inv = gi;
+    }
+  }
   if (tipo === "Cartão de crédito" || credAss) {
     f.cartao = banco;
     const c = db.cartoes && db.cartoes[banco];
@@ -2304,6 +2478,7 @@ function editVenc(idx) {
 }
 function togglePago(idx) {
   const f = db.meses[mesAtual].fixos[idx];
+  if (f.guarda) { toggleGuardado(idx); return; }
   if (f.pago) {
     f.pago = false;
     delete f.formaPag;
@@ -2771,7 +2946,7 @@ Object.assign(window, {
   onFixoRepete,
   addFixo,
   abrirEdFixo, cancelarEdFixo, salvarEdFixo,
-  editarMediaCal, escolherCartaoChip, abrirAjuda, fecharAjuda, ajReserva, ajSet, ajCartao, ajJuros,
+  toggleGuardado, onGuardInv, onGuardOnde, escolherGuardBanco, setReservaMeses, editarMediaCal, escolherCartaoChip, abrirAjuda, fecharAjuda, ajReserva, ajSet, ajCartao, ajJuros,
   togglePago,
   editVenc,
   confirmarPagamento,
@@ -3324,7 +3499,7 @@ function projecao() {
   const g = calc.gastosTotal;
   if (g <= 0) { el.innerHTML = '<p style="font-size:.88rem;color:#64748b;margin:0">Lance alguns gastos para ver como o mês deve terminar.</p>'; return; }
   const ritmo = g / dia, proj = ritmo * dias, renda = Number(info.renda || 0);
-  const livre = renda - calc.fixos - Number(info.meta || 0), dif = livre - proj, resta = dias - dia;
+  const livre = renda - calc.fixos - metaRestante(info), dif = livre - proj, resta = dias - dia;
   let msg;
   if (renda <= 0) msg = '<div class="alertaBox w">Informe a renda do mês para comparar.</div>';
   else if (dif >= 0) msg = `<div class="alertaBox ok">✅ No ritmo atual sobram <b>${brl(dif)}</b> no fim do mês.</div>`;
@@ -3699,7 +3874,7 @@ render = function () { _render2(); repBox(); comparar(); renderPotes(); renderRe
 Object.assign(window, { iniciarVoz, criarFixoRep, ignorarRep, resumoMes, addPote, movPote, remPote, addEmp, recebiEmp, remEmp, baixarBackup, bkToggle });
 
 // ===== Investimentos =====
-const TIPOS_INV = { "Tesouro Direto": "#4f46e5", "CDB": "#06b6d4", "LCI/LCA": "#0ea5e9", "Poupança": "#84cc16", "Ações": "#f59e0b", "FIIs": "#10b981", "ETFs": "#8b5cf6", "Cripto": "#ec4899", "Previdência": "#f97316", "Outros": "#64748b" };
+const TIPOS_INV = { "Tesouro Direto": "#4f46e5", "CDB": "#06b6d4", "Caixinha/Cofrinho": "#14b8a6", "LCI/LCA": "#0ea5e9", "Poupança": "#84cc16", "Ações": "#f59e0b", "FIIs": "#10b981", "ETFs": "#8b5cf6", "Cripto": "#ec4899", "Previdência": "#f97316", "Outros": "#64748b" };
 let invFiltro = "Todos";
 const num = v => Number(v || 0);
 const pctTxt = p => (p >= 0 ? "+" : "−") + Math.abs(p).toFixed(1).replace(".", ",") + "%";
@@ -3937,7 +4112,7 @@ Object.assign(window, { addVenda, pagarVenda, remVenda, registrarVenda });
 })();
 
 // ===== Atualização automática =====
-const APP_VER = "2026-12-12-64";
+const APP_VER = "2026-12-12-67";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
