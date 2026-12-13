@@ -1868,8 +1868,8 @@ function render() {
   if (_gf) _gf.innerHTML = [["todos", "Todos"], ["pix", "Pix"], ["credito", "Crédito"], ["debito", "Débito"]].map(([k, n]) => `<span class="chip${(FG && FG.forma || "todos") === k ? " on" : ""}" style="--c:#4f46e5" onclick="setFiltroForma('${k}')">${n}</span>`).join("") + (gastos.length ? `<span style="font-size:.8rem;color:#64748b;align-self:center">${gastosF.length} de ${gastos.length} · ${brl(gastosF.reduce((t, [g]) => t + Number(g.valor || 0), 0))}</span>` : "");
   document.getElementById("listaGastos").innerHTML = gastosF.length
     ? gastosF.map(([g, i]) => { const nvl = nivelDia(diaTot[Number(String(g.data || "").slice(8, 10))] || 0, mediaDiaCal(info), 0); return `
-      <div class="item gi" style="border-left:5px solid ${nvl.bd};padding-left:8px">
-        <div>${seloMarca(g.desc, g.cartao) || iconeCat(g.cat, g.sub)}<span class="gt"><strong>${esc(g.desc)}</strong><small>${nomeCat(g.cat)}${g.sub ? " · " + nomeSub(g.cat, g.sub) : ""}${g.forma ? " · " + nomeForma(g.forma) + (g.cartao ? " " + badgeCartao(g.cartao) : "") : ""}${g.data ? " · " + fmtData(g.data) : ""}${g.valorTotal ? " · total " + brl(g.valorTotal) : ""}</small></span></div>
+      <div class="item gi" style="border-left:5px solid ${nvl.bd};padding:16px 0 16px 8px">
+        <div>${seloMarca(g.desc) || iconeCat(g.cat, g.sub)}<span class="gt" style="gap:4px"><strong>${esc(g.desc)}</strong><small>${nomeCat(g.cat).replace(/^[^A-Za-z0-9\s]+\s*/, "")}${g.sub ? " · " + nomeSub(g.cat, g.sub) : ""}</small>${g.forma ? `<small>${nomeForma(g.forma)}${g.cartao ? " " + badgeCartao(g.cartao) : ""}</small>` : ""}${g.data || g.valorTotal ? `<small>${g.data ? "📅 " + fmtData(g.data) : ""}${g.valorTotal ? (g.data ? " · " : "") + "total " + brl(g.valorTotal) : ""}</small>` : ""}</span></div>
         <div style="display:flex;gap:8px;align-items:center">
           <span class="v">${brl(g.valor)}</span>
           ${g.grupo ? "" : `<button class="sec" style="width:auto;padding:6px 10px;font-size:.8rem" onclick="editarGasto('${mesAtual}', ${i})">✏️</button>`}<button class="danger" onclick="remGasto(${i})">X</button>
@@ -1903,6 +1903,23 @@ function htmlItemFixo(f, i) {
     : ` <small onclick="editVenc(${i})" style="color:#4f46e5;cursor:pointer;font-weight:700">+ vencimento</small>`;
   const selo = f.cartao ? " " + badgeCartao(f.cartao) : "";
   return `
+${f.guarda ? `
+    <div class="item gi" style="display:block;padding:18px 0;border-bottom:1px solid #e2e8f0">
+      <div style="display:flex;align-items:center;gap:10px;justify-content:space-between">
+        <div style="display:flex;align-items:center;gap:4px;min-width:0">${iconeGuarda(f)}<strong style="font-size:1.12rem;overflow-wrap:anywhere;${f.pago ? "text-decoration:line-through;color:#94a3b8" : ""}">${esc(f.nome)}</strong></div>
+        <strong class="v" style="font-size:1.15rem">${brl(f.valor)}</strong>
+      </div>
+      <div style="margin:12px 0 0 34px;display:grid;gap:10px;font-size:.92rem;color:#1e293b">
+        <div><small style="display:block;color:#64748b;font-weight:700;margin-bottom:2px">PARA QUÊ</small>${esc((GUARD_DEST[f.guarda.dest] || GUARD_DEST.reserva)[0] + " " + (GUARD_DEST[f.guarda.dest] || GUARD_DEST.reserva)[1])}</div>
+        <div><small style="display:block;color:#64748b;font-weight:700;margin-bottom:2px">ONDE FICA GUARDADO</small>${(() => { const iv = f.guarda.inv && (db.invest || []).find(y => y.id === f.guarda.inv); return iv ? "📈 " + esc(iv.nome) : (f.guarda.onde === "casa" || !f.guarda.onde ? "🏡 Dinheiro em casa" : "💰 Sem investimento ligado"); })()}${f.guarda.banco ? ' <span style="display:inline-block;margin-left:4px">' + badgeCartao(f.guarda.banco) + "</span>" : ""}</div>
+        <div><small style="display:block;color:#64748b;font-weight:700;margin-bottom:2px">VENCIMENTO</small>${venc}${rec}</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;margin:14px 0 0 34px">
+        <button class="${f.pago ? "ok" : "sec"}" style="flex:1;width:auto;padding:10px 12px;font-size:.9rem" onclick="togglePago(${i})">${f.pago ? "✓ Guardado" : "Não guardei"}</button>
+        <button class="sec" style="width:auto;padding:10px 12px;font-size:.9rem" onclick="abrirEdFixo(${i})" title="Editar">✏️</button>
+        <button class="danger" onclick="remFixo(${i})">X</button>
+      </div>
+    </div>` : `
     <div class="item gi">
       <div>${f.fin ? iconeFin(f) : f.guarda ? iconeGuarda(f) : (seloMarca(f.nome, f.cartao) || iconeTipo(tipoDoFixo(f)))}<span class="gt" style="${f.pago ? "text-decoration:line-through;color:#94a3b8" : ""}"><strong>${esc(f.nome)}</strong><span class="gm">${f.programa && CAIXA_PROG[f.programa] ? `<small>${progIco(f.programa)}${CAIXA_PROG[f.programa][1]}</small>` : ""}${f.guarda ? `<small>${esc((GUARD_DEST[f.guarda.dest] || GUARD_DEST.reserva)[1])}${f.guarda.inv && (db.invest || []).find(y => y.id === f.guarda.inv) ? " · 📈 " + esc((db.invest.find(y => y.id === f.guarda.inv)).nome) : ""}</small>` : ""}${selo}${venc}${rec}</span></span></div>
       <div style="display:flex;gap:8px;align-items:center">
@@ -1911,7 +1928,7 @@ function htmlItemFixo(f, i) {
         <button class="sec" style="width:auto;padding:6px 9px;font-size:.8rem" onclick="abrirEdFixo(${i})" title="Editar">✏️</button>
         <button class="danger" onclick="remFixo(${i})">X</button>
       </div>
-    </div>${htmlFin(f)}${editing ? `
+    </div>`}${htmlFin(f)}${editing ? `
     <div style="display:grid;gap:8px;padding:6px 0 14px">
       <small style="color:#475569;font-weight:700">Editar conta</small>
       <input type="text" id="edNome" value="${esc(f.nome)}" placeholder="Nome da conta">
@@ -2060,12 +2077,13 @@ function htmlReservaEmerg(info) {
   const falta = Math.max(0, alvo - total);
   const prazo = mensal > 0 && falta > 0 ? "Guardando " + brl(mensal) + " por mês, você chega lá em cerca de " + Math.ceil(falta / mensal) + " meses." : (falta <= 0 && alvo > 0 ? "🎉 Meta da reserva alcançada!" : "");
   const chip = n => `<button type="button" onclick="setReservaMeses(${n})" style="width:auto;padding:4px 10px;font-size:.76rem;border-radius:99px;border:1px solid ${metaM === n ? "#4f46e5" : "#cbd5e1"};background:${metaM === n ? "#4f46e5" : "#fff"};color:${metaM === n ? "#fff" : "#475569"};font-weight:700">${n} meses</button>`;
-  return `<div style="margin:4px 0 10px 54px;padding:10px;border-radius:12px;background:#f0fdf4;color:#14532d;font-size:.86rem">
-    <b>🛟 Reserva de emergência: ${brl(total)}</b>
-    <div style="height:9px;border-radius:99px;background:#dcfce7;overflow:hidden;margin:6px 0"><div style="height:100%;width:${pct}%;background:#16a34a"></div></div>
-    ${gasto > 0 ? `Cobre <b>${cob.toFixed(2).replace(".", ",")} mês</b> dos seus gastos (${brl(gasto)}). Meta: <b>${metaM} meses = ${brl(alvo)}</b>.` : "Cadastre seus gastos para calcular a meta."}
-    ${prazo ? "<br>" + prazo : ""}
-    <div style="display:flex;gap:6px;margin-top:6px;align-items:center;flex-wrap:wrap"><small>Meta:</small>${[3, 6, 12].map(chip).join("")}</div></div>`;
+  return `<div style="margin:10px 0;padding:14px;border-radius:14px;background:#f0fdf4;border:1px solid #bbf7d0;color:#14532d;font-size:.92rem">
+    <small style="display:block;font-weight:700">🛟 RESERVA DE EMERGÊNCIA</small>
+    <div style="font-size:1.3rem;font-weight:800;margin:4px 0 8px">${brl(total)}</div>
+    <div style="height:10px;border-radius:99px;background:#dcfce7;overflow:hidden"><div style="height:100%;width:${pct}%;background:#16a34a"></div></div>
+    ${gasto > 0 ? `<div style="margin-top:12px"><small style="display:block;font-weight:700">QUANTO TEMPO COBRE</small>Cobre <b>${cob.toFixed(2).replace(".", ",")} mês</b> dos seus gastos (${brl(gasto)} por mês)</div><div style="margin-top:10px"><small style="display:block;font-weight:700">META</small><b>${metaM} meses = ${brl(alvo)}</b></div>` : '<div style="margin-top:10px">Cadastre seus gastos para calcular a meta.</div>'}
+    ${prazo ? `<div style="margin-top:10px"><small style="display:block;font-weight:700">PRAZO</small>${prazo}</div>` : ""}
+    <div style="display:flex;gap:6px;margin-top:12px;align-items:center;flex-wrap:wrap"><small style="font-weight:700">Escolher meta:</small>${[3, 6, 12].map(chip).join("")}</div></div>`;
 }
 function toggleGuardado(idx) {
   const f = db.meses[mesAtual].fixos[idx]; if (!f) return;
@@ -2113,7 +2131,7 @@ function htmlFixos(info) {
       <div style="display:flex;justify-content:space-between;align-items:center;margin:14px 0 4px;padding-bottom:4px;border-bottom:2px solid #e2e8f0;font-weight:800;color:#334155">
         <span>${EMO_T[t] || ""} ${t === "Guardar" ? "Guardar primeiro" : t}${t === "Financiamento" ? ' <small style="font-weight:600;color:#64748b">total por mês</small>' : ""}</span><span>${brl(tot)}</span>
       </div>
-      ${idxs.map(i => htmlItemFixo(fixos[i], i)).join("")}${t === "Guardar" ? (() => { const g = idxs.filter(i => fixos[i].pago).reduce((x, i) => x + Number(fixos[i].valor || 0), 0); const pc = tot > 0 ? Math.round(g / tot * 100) : 0; return `<div style="padding:2px 0 8px 54px;font-size:.86rem;color:#334155"><b>Guardado este mês: ${brl(g)} de ${brl(tot)}</b><div style="height:8px;border-radius:99px;background:#e2e8f0;overflow:hidden;margin-top:4px"><div style="height:100%;width:${pc}%;background:#16a34a"></div></div></div>` + [...new Set(idxs.map(i => fixos[i].guarda && fixos[i].guarda.inv).filter(Boolean))].map(id => { const x = (db.invest || []).find(y => y.id === id); if (!x) return ""; const at = atualDe(x), ap = num(x.aplicado), g = at - ap; return `<div style="margin:2px 0 8px 54px;padding:8px 10px;border-radius:10px;background:#ecfdf5;font-size:.84rem;color:#166534"><b>📈 ${esc(x.nome)}</b><br>Aplicado ${brl(ap)} · Hoje ${brl(at)} · <b>${g >= 0 ? "Rendeu " : "Variou "}${brl(g)}</b>${num(x.cdi) > 0 ? ` <small>(${num(x.cdi)}% do CDI, estimativa)</small>` : ""}</div>`; }).join("") + htmlReservaEmerg(info); })() : ""}`;
+      ${idxs.map(i => htmlItemFixo(fixos[i], i)).join("")}${t === "Guardar" ? (() => { const g = idxs.filter(i => fixos[i].pago).reduce((x, i) => x + Number(fixos[i].valor || 0), 0); const pc = tot > 0 ? Math.round(g / tot * 100) : 0; return `<div style="margin:10px 0;padding:14px;border-radius:14px;background:#f8fafc;border:1px solid #e2e8f0;color:#334155"><small style="display:block;color:#64748b;font-weight:700">GUARDADO ESTE MÊS</small><div style="font-size:1.12rem;margin:4px 0 8px"><b>${brl(g)}</b> de ${brl(tot)}</div><div style="height:10px;border-radius:99px;background:#e2e8f0;overflow:hidden"><div style="height:100%;width:${pc}%;background:#16a34a"></div></div></div>` + [...new Set(idxs.map(i => fixos[i].guarda && fixos[i].guarda.inv).filter(Boolean))].map(id => { const x = (db.invest || []).find(y => y.id === id); if (!x) return ""; const at = atualDe(x), ap = num(x.aplicado), g = at - ap; return `<div style="margin:10px 0;padding:14px;border-radius:14px;background:#ecfdf5;border:1px solid #bbf7d0;color:#166534"><b>📈 ${esc(x.nome)}</b><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px"><div><small style="display:block;font-weight:700">APLICADO</small><b>${brl(ap)}</b></div><div><small style="display:block;font-weight:700">HOJE</small><b>${brl(at)}</b></div><div><small style="display:block;font-weight:700">${g >= 0 ? "RENDEU" : "VARIOU"}</small><b>${brl(g)}</b></div></div>${num(x.cdi) > 0 ? `<small style="display:block;margin-top:8px">Rende ${num(x.cdi)}% do CDI (estimativa)</small>` : ""}</div>`; }).join("") + htmlReservaEmerg(info); })() : ""}`;
   }).join("");
 }
 
@@ -3366,7 +3384,7 @@ function alertaFech() {
   el.innerHTML = '<div style="background:#eef2ff;border:1px solid #a5b4fc;border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:.88rem;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span>📋 <b>Hora de fechar ' + MESES_LONGO[Number(alvo.slice(5)) - 1] + '</b></span><span style="display:flex;gap:6px"><button type="button" style="width:auto;padding:7px 12px;font-size:.82rem" onclick="abrirFechamento(\'' + alvo + '\')">Ver fechamento</button><button type="button" class="sec" style="width:auto;padding:7px 10px;font-size:.82rem" onclick="fcDispensar(\'' + alvo + '\')">Dispensar</button></span></div>';
 }
 function fcDispensar(m) { db.fcVisto = m; salvarDados(); alertaFech(); }
-Object.assign(window, { abrirFechamento, fcSobra, fcProximo, fcCompartilhar, fcDispensar });
+Object.assign(window, { prevFin, abrirFechamento, fcSobra, fcProximo, fcCompartilhar, fcDispensar });
 
 // ---- Editar gasto ----
 let _edit = null;
@@ -4345,7 +4363,7 @@ Object.assign(window, { addVenda, pagarVenda, remVenda, registrarVenda });
 })();
 
 // ===== Atualização automática =====
-const APP_VER = "2026-12-13-75";
+const APP_VER = "2026-12-13-78";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
