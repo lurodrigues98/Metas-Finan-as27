@@ -505,7 +505,7 @@
       <div class="card">
         <h2>Mês a mês</h2>
         <p style="font-size:.84rem;color:#475569;margin:-4px 0 10px">Toque em "OK" quando conseguir guardar a meta daquele mês.</p>
-        <button type="button" class="sec" style="margin:0 0 10px" onclick="abrirFechamento(mesAtual)">📋 Ver fechamento do mês</button>
+        <button type="button" class="sec" style="margin:0 0 10px" onclick="abrirFechamento()">📋 Ver fechamento do mês</button>
         <div id="listaPlano"></div>
       </div>
     </div>
@@ -4345,7 +4345,7 @@ Object.assign(window, { addVenda, pagarVenda, remVenda, registrarVenda });
 })();
 
 // ===== Atualização automática =====
-const APP_VER = "2026-12-12-74";
+const APP_VER = "2026-12-13-75";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
