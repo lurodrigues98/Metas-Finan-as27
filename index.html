@@ -1740,7 +1740,7 @@ function ajChip(k, atual, d, txt) {
 }
 function ajLinha(k, nome, valor, dec, emo, sub, cardable) {
   return `<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #f1f5f9;flex-wrap:wrap">
-    <span style="font-size:1.1rem">${emo}</span>
+    ${String(emo).startsWith("<") ? emo : `<span style="font-size:1.1rem">${emo}</span>`}
     <div style="flex:1;min-width:120px"><div style="font-weight:700;font-size:.9rem">${esc(nome)}</div>${sub ? `<small style="color:#64748b">${sub}</small>` : ""}</div>
     <strong>${brl(valor)}</strong>
     <div style="display:flex;gap:4px;width:100%;justify-content:flex-end">${ajChip(k, dec, "pix", "Pagar agora")}${cardable ? ajChip(k, dec, "cartao", "💳 Cartão") : ""}${ajChip(k, dec, "cortar", "Adiar / cortar")}</div></div>`;
@@ -1754,7 +1754,7 @@ function renderPlano(c) {
   const falta = c.saldo < -0.005;
   const chipR = v => `<button type="button" onclick="ajReserva(${v})" style="width:auto;padding:5px 11px;font-size:.78rem;border-radius:99px;border:1px solid ${a.reserva === v ? "#4f46e5" : "#cbd5e1"};background:${a.reserva === v ? "#4f46e5" : "#fff"};color:${a.reserva === v ? "#fff" : "#475569"};font-weight:700">${v === 0 ? "R$ 0" : "R$ " + v}</button>`;
   const por = d => c.itens.filter(x => c.dec[x.key] === d);
-  const linhas = d => por(d).map(x => ajLinha(x.key, x.nome, x.valor, d, EMO_T[x.tipo] || "📌", x.tipo.toLowerCase() === x.nome.toLowerCase() ? "" : x.tipo, x.rank >= 3)).join("");
+  const linhas = d => por(d).map(x => ajLinha(x.key, x.nome, x.valor, d, (x.f.fin ? iconeFin(x.f) : x.f.guarda ? iconeGuarda(x.f) : seloMarca(x.f.nome, x.f.cartao)) || EMO_T[x.tipo] || "📌", x.tipo.toLowerCase() === x.nome.toLowerCase() ? "" : x.tipo, x.rank >= 3)).join("");
   const varLinha = c.variavel > 0 ? `<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #f1f5f9"><span style="font-size:1.1rem">🛒</span><div style="flex:1"><div style="font-weight:700;font-size:.9rem">Gastos do dia a dia</div><small style="color:#64748b">ainda previsto no orçamento (além do que já gastou)</small></div><strong>${brl(c.variavel)}</strong></div>` : "";
   const metaLinha = c.meta > 0 ? ajLinha("meta", "Meta de guardar", c.meta, c.dec.meta, "🎯", "dá para reduzir neste mês", false).replace(">Pagar agora<", ">Guardar<") : "";
   const pixCorpo = varLinha + linhas("pix") + (c.dec.meta === "pix" ? metaLinha : "");
@@ -4365,7 +4365,7 @@ Object.assign(window, { addVenda, pagarVenda, remVenda, registrarVenda });
 })();
 
 // ===== Atualização automática =====
-const APP_VER = "2026-12-13-79";
+const APP_VER = "2026-12-13-80";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
