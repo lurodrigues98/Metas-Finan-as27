@@ -1381,7 +1381,7 @@ function orcExtra() {
 }
 const _render0 = render;
 render = function () { _render0(); renderContas(); orcExtra(); infoLimite(); alertaVenc(); alertaFech(); };
-Object.assign(window, { addConta, setConta, remConta, orcExtra, conferirBanco, ajustarBanco, limparAjusteBanco, _confAbertos });
+Object.assign(window, { mesAnterior, addConta, setConta, remConta, orcExtra, conferirBanco, ajustarBanco, limparAjusteBanco, _confAbertos });
 
 
 function cacheKey(uid) {
@@ -3075,6 +3075,21 @@ function novoMes() {
   aviso("Mês " + novo + " criado.");
 }
 
+function mesAnterior() {
+  const chaves = Object.keys(db.meses).sort();
+  const prim = chaves[0];
+  const novo = somaMes(prim, -1);
+  if (db.meses[novo]) { mesAtual = novo; render(); return; }
+  const base = db.meses[prim];
+  db.meses[novo] = { renda: base.renda, fixos: [], orc: JSON.parse(JSON.stringify(base.orc || {})), gastos: [], meta: 0 };
+  const r = calcularAcumuladoAte(novo);
+  if (r) db.saldo = Math.round((Number(db.saldo || 0) - r.fluxo) * 100) / 100;
+  mesAtual = novo;
+  salvarDados();
+  render();
+  aviso("Mês " + fmtMes(novo) + " criado vazio. Lance as contas e gastos dele.");
+}
+
 function exportarDados() {
   const txt = JSON.stringify(db);
   document.getElementById("backupArea").value = txt;
@@ -4468,7 +4483,7 @@ Object.assign(window, { addVenda, pagarVenda, remVenda, registrarVenda });
   sel.setAttribute("aria-label", "Mês");
   const topo = document.createElement("div"); topo.className = "mes-topo";
   const tit = document.createElement("b"); tit.textContent = "Mês";
-  const dir = document.createElement("div"); dir.className = "mes-dir"; dir.appendChild(sel); dir.appendChild(novo);
+  const dir = document.createElement("div"); dir.className = "mes-dir"; dir.appendChild(sel); const ant = document.createElement("button"); ant.className = "sec"; ant.textContent = "◀ Anterior"; ant.setAttribute("onclick", "mesAnterior()"); ant.title = "Criar o mês anterior ao primeiro"; dir.appendChild(novo); dir.appendChild(ant);
   topo.appendChild(tit); topo.appendChild(dir);
   const g = document.createElement("div"); g.className = "mes-grid";
   const def = [["lblRenda", "Renda", "cg"], ["lblSaidas", "Saídas (fixos + dia a dia)", "cr"], ["lblMeta", "Meta do mês", "cb"], ["lblFluxoMes", "Sobra do mês", "cg"], ["lblReserva", "Reserva", "cy"], ["lblSaldoAcum", "Saldo até aqui", "cg"], ["lblSaldoBase", "Saldo inicial", "cn"]];
@@ -4484,7 +4499,7 @@ Object.assign(window, { addVenda, pagarVenda, remVenda, registrarVenda });
 })();
 
 // ===== Atualização automática =====
-const APP_VER = "2026-12-14-89";
+const APP_VER = "2026-12-14-90";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
