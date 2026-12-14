@@ -1794,10 +1794,9 @@ function renderPlano(c) {
   box.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center"><small>Uma ajuda para organizar. Quem decide é você.</small><button class="sec" style="width:auto;padding:6px 10px;font-size:.78rem" onclick="fecharAjuda()">Fechar</button></div>
     <div style="margin-top:10px;font-size:.88rem">
-      <div style="display:flex;justify-content:space-between"><span>Renda do mês</span><b>${brl(c.renda)}</b></div>
-      ${c.jaGasto > 0 ? `<div style="display:flex;justify-content:space-between"><span>🧾 Já gasto neste mês (lançado)</span><b>− ${brl(c.jaGasto)}</b></div>` : ""}
       <div style="display:flex;justify-content:space-between"><span>🛟 Reserva no Pix</span><b>− ${brl(a.reserva)}</b></div>
       <div style="display:flex;justify-content:space-between;border-top:1px solid #e2e8f0;margin-top:4px;padding-top:6px"><span>Disponível para contas</span><b>${brl(c.D)}</b></div>
+      <small style="color:#64748b;display:block;margin:-2px 0 2px">Já descontado: o que você gastou neste mês e a reserva.</small>
       <div style="display:flex;justify-content:space-between"><span>Total das contas${c.meta > 0 ? " e meta" : ""}</span><b>${brl(c.need)}</b></div>
     </div>
     <div style="margin-top:10px;font-size:.78rem;font-weight:800;color:#64748b">QUANTO DEIXAR DE RESERVA NO PIX</div>
@@ -4365,7 +4364,7 @@ Object.assign(window, { addVenda, pagarVenda, remVenda, registrarVenda });
 })();
 
 // ===== Atualização automática =====
-const APP_VER = "2026-12-13-80";
+const APP_VER = "2026-12-14-81";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
