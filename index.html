@@ -14,7 +14,7 @@
 <style>
   :root{color-scheme:light}
   *{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
-  body{margin:0;padding-top:env(safe-area-inset-top,0px);background:#f1f5f9;color:#1e293b;padding-bottom:40px}
+  body{margin:0;padding-top:env(safe-area-inset-top,0px);background:#f1f5f9;color:#1e293b;padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
   header{background:#4f46e5;color:#fff;padding:18px 16px;text-align:center;box-shadow:0 2px 8px rgba(79,70,229,.25)}
   header h1{margin:0;font-size:1.3rem}
   header p{margin:4px 0 0;font-size:.82rem;opacity:.9}
@@ -83,18 +83,19 @@
   .cal-d b{font-size:.68rem;text-align:right}
   .leg{display:flex;gap:4px;align-items:center;font-size:.72rem;color:#64748b;margin-top:8px}
   .leg i{display:inline-block;width:14px;height:14px;border-radius:4px}
-  #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#1e293b;color:#fff;padding:10px 16px;border-radius:10px;font-size:.88rem;max-width:90%;z-index:50;display:none;text-align:center}
+  #toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#1e293b;color:#fff;padding:10px 16px;border-radius:10px;font-size:.88rem;max-width:90%;z-index:50;display:none;text-align:center}
   textarea{width:100%;min-height:95px;padding:10px;border-radius:9px;border:1px solid #cbd5e1;font-family:monospace;font-size:.8rem}
   .auth-err{color:#dc2626;font-size:.84rem;margin:6px 0 0;min-height:18px}
   .auth-ok{color:#16a34a;font-size:.84rem;margin:6px 0 0;min-height:18px}
   .mode-tabs{display:flex;gap:6px;margin-bottom:14px}
   .mode-tab{flex:1;padding:8px;background:#e2e8f0;color:#334155;border-radius:9px;font-size:.78rem}
   .mode-tab.active{background:#4f46e5;color:#fff}
-  /* ===== Layout v17: abas com ícones no topo + blocos recolhíveis ===== */
-  .tabs{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;background:#f1f5f9;padding:8px 2px;margin:0 -2px 12px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-  .tabs::-webkit-scrollbar{display:none}
-  .tabs .tab{flex:0 0 auto !important;width:auto !important;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 14px;border-radius:14px;font-size:.72rem;line-height:1.15;white-space:nowrap}
-  .tabs .tab .ic{font-size:1.3rem;line-height:1}
+  /* ===== Layout v85: abas com ícones na barra de baixo + blocos recolhíveis ===== */
+  .tabs{position:fixed;left:0;right:0;bottom:0;margin:0 auto;width:100%;max-width:720px;z-index:45;display:flex;flex-wrap:nowrap;gap:0;background:#fff;border-top:1px solid #e2e8f0;box-shadow:0 -4px 18px #0f172a1a;padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px))}
+  .tabs .tab{flex:1 1 0 !important;min-width:0;width:auto !important;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0 !important;background:transparent !important;color:#64748b !important;border-radius:12px;font-size:.64rem;line-height:1.15;white-space:nowrap}
+  .tabs .tab .ic{font-size:1.35rem;line-height:1;padding:2px 14px;border-radius:14px}
+  .tabs .tab.active{color:#4f46e5 !important;font-weight:700}
+  .tabs .tab.active .ic{background:#e0e7ff}
   .card>h2.cl{cursor:pointer;user-select:none}
   .card>h2.cl::after{content:"▾";margin-left:8px;color:#94a3b8;transition:transform .15s}
   .card.fechado>h2.cl::after{transform:rotate(-90deg)}
@@ -496,7 +497,7 @@
 
       <div class="card">
         <h2>🤝 Dinheiro que emprestei a alguém</h2>
-        <p style="font-size:.84rem;color:#475569;margin:-4px 0 8px">Aqui fica o dinheiro seu que está com outras pessoas. Empréstimos que você pegou no banco continuam em "Fixos & Orçamento", no tipo Empréstimos.</p>
+        <p style="font-size:.84rem;color:#475569;margin:-4px 0 8px">Aqui fica o dinheiro seu que está com outras pessoas. Empréstimos que você pegou no banco continuam em "Fixos", no tipo Empréstimos.</p>
         <div class="row"><input type="text" id="recQuem" placeholder="Quem pegou (ex.: Marcos)"><input type="number" step="0.01" id="recValor" placeholder="Valor (R$)" style="max-width:120px"></div>
         <div class="row"><input type="date" id="recAte" aria-label="Combinou pagar até"><input type="text" id="recMotivo" placeholder="Motivo (opcional)"></div>
         <button type="button" onclick="addEmp()" style="margin-bottom:10px">Anotar empréstimo</button>
@@ -672,6 +673,7 @@ const firestore = getFirestore(app);
 
 let currentUser = null;
 let pagandoIdx = null;
+let pagandoFat = null, pagandoFatMes = "";
 let pagandoMes = "";
 let removendoIdx = null;
 let editandoIdx = null, editandoMes = null;
@@ -1244,26 +1246,29 @@ function nomesCartoes() {
 // - assinatura/cobrança recorrente no cartão: conta só a fatura do mês atual (e atrasadas não pagas);
 //   quando a do mês atual é marcada como paga, já reserva a cobrança do mês seguinte;
 // - conta avulsa no cartão: conta do mês atual para trás, se não paga.
-function usadoCredito(c) {
-  const hoje = mesCorrente(), grupos = {};
-  let total = 0;
+function itensCredito(c) {
+  const hoje = mesCorrente(), grupos = {}, out = [];
+  const add = (mes, f, motivo) => out.push({ nome: f.nome, mes, valor: Number(f.valor || 0), motivo });
   Object.keys(db.meses).sort().forEach(mes => {
     (db.meses[mes].fixos || []).forEach(f => {
       if (f.cartao !== c.nome) return;
       if (f.recGrupo) { (grupos[f.recGrupo] = grupos[f.recGrupo] || []).push({ mes, f }); return; }
       if (f.pago) return;
-      if (f.parcela || mes <= hoje) total += Number(f.valor || 0);
+      if (f.parcela || f.tipo === "Cartão de crédito" || mes <= hoje) add(mes, f, f.parcela && f.parcela.total > 1 ? "parcela" : "compra");
     });
   });
   Object.values(grupos).forEach(arr => {
-    arr.forEach(o => { if (!o.f.pago && o.mes <= hoje) total += Number(o.f.valor || 0); });
+    arr.forEach(o => { if (!o.f.pago && o.mes <= hoje) add(o.mes, o.f, "assinatura"); });
     const cur = arr.find(o => o.mes === hoje);
     if (cur && cur.f.pago) {
       const prox = arr.find(o => o.mes > hoje && !o.f.pago);
-      if (prox) total += Number(prox.f.valor || 0);
+      if (prox) add(prox.mes, prox.f, "assinatura do mês seguinte");
     }
   });
-  return total;
+  return out;
+}
+function usadoCredito(c) {
+  return itensCredito(c).reduce((x, o) => x + o.valor, 0) + Number(c.ajuste || 0);
 }
 function contaDisp(c) {
   const todos = Object.values(db.meses);
@@ -1291,6 +1296,44 @@ function setConta(id, v) {
   salvarDados(); render();
 }
 function remConta(id) { db.contas = db.contas.filter(x => x.id !== id); salvarDados(); montarCartoes(); render(); }
+const _confAbertos = {};
+function htmlConferir(c) {
+  const it = itensCredito(c).sort((a, b) => a.mes < b.mes ? -1 : a.mes > b.mes ? 1 : 0);
+  const aj = Number(c.ajuste || 0);
+  const lin = it.length ? it.map(o => `<div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-top:1px solid rgba(255,255,255,.2);font-size:.82rem"><span style="min-width:0;overflow-wrap:anywhere">${esc(o.nome)} <small style="opacity:.8">· fatura ${fmtMes(o.mes)} · ${o.motivo}</small></span><b>${brl(o.valor)}</b></div>`).join("") : '<div style="font-size:.82rem;opacity:.9">Nenhuma compra em aberto neste cartão.</div>';
+  return `<details style="margin-top:12px;background:rgba(0,0,0,.18);border-radius:12px;padding:10px 12px" ${_confAbertos[c.id] ? "open" : ""} ontoggle="_confAbertos['${c.id}']=this.open">
+    <summary style="cursor:pointer;font-weight:800">🔎 Conferir com o banco</summary>
+    <div style="font-size:.84rem;margin:8px 0 4px">Digite o limite disponível que aparece no app do seu banco agora:</div>
+    <input type="number" step="0.01" inputmode="decimal" id="confv_${c.id}" placeholder="Disponível no banco (R$)">
+    <button style="margin-top:8px" onclick="conferirBanco('${c.id}')">Comparar</button>
+    <div id="confr_${c.id}" style="margin-top:10px;font-size:.88rem"></div>
+    ${aj ? `<div style="margin-top:10px;font-size:.84rem">Ajuste atual: <b>${brl(aj)}</b> (gastos do banco que não estão no app) <button class="danger" style="width:auto;padding:4px 10px;font-size:.78rem" onclick="limparAjusteBanco('${c.id}')">Remover</button></div>` : ""}
+    <div style="font-weight:800;margin:12px 0 4px;font-size:.86rem">O que o app está contando como usado:</div>
+    ${lin}
+    ${aj ? `<div style="display:flex;justify-content:space-between;padding:4px 0;border-top:1px solid rgba(255,255,255,.2);font-size:.82rem"><span>Ajuste pelo banco</span><b>${brl(aj)}</b></div>` : ""}
+    <small style="display:block;margin-top:8px;opacity:.9">Compare esta lista com a fatura do banco. O que estiver no banco e não estiver aqui é o motivo da diferença (compra antiga, juros, parcela de antes do app, estorno).</small>
+  </details>`;
+}
+function conferirBanco(id) {
+  const c = (db.contas || []).find(x => x.id === id); if (!c) return;
+  const v = parseFloat(document.getElementById("confv_" + id).value);
+  const out = document.getElementById("confr_" + id);
+  if (isNaN(v)) { out.textContent = "Digite o valor que aparece no banco."; return; }
+  const d = contaDisp(c), app = d.total - d.usado, dif = Math.round((app - v) * 100) / 100;
+  if (Math.abs(dif) < 0.01) { out.innerHTML = "✅ Bate certinho: " + brl(app) + "."; return; }
+  const sem = d.usado - Number(c.ajuste || 0);
+  const novoAj = Math.round((d.total - v - sem) * 100) / 100;
+  out.innerHTML = `Banco: <b>${brl(v)}</b><br>App: <b>${brl(app)}</b><br>${dif > 0 ? "No banco tem <b>" + brl(dif) + " a mais usado</b> do que o app mostra." : "O app mostra <b>" + brl(-dif) + " a mais usado</b> do que o banco."}<br><button style="margin-top:8px" onclick="ajustarBanco('${id}', ${novoAj})">Igualar o app ao banco</button><small style="display:block;margin-top:6px;opacity:.9">Isso guarda ${brl(novoAj)} como "gastos fora do app" e o limite passa a bater. Confira a lista abaixo para achar o que falta lançar.</small>`;
+}
+function ajustarBanco(id, v) {
+  const c = (db.contas || []).find(x => x.id === id); if (!c) return;
+  c.ajuste = Number(v) || 0;
+  salvarDados(); render(); aviso("Limite igualado ao do banco.");
+}
+function limparAjusteBanco(id) {
+  const c = (db.contas || []).find(x => x.id === id); if (!c) return;
+  delete c.ajuste; salvarDados(); render();
+}
 function renderContas() {
   const el = document.getElementById("listaContas"); if (!el) return;
   document.getElementById("ctLista").innerHTML = Object.keys(CARTOES).map(n => `<option value="${n}">`).join("");
@@ -1306,7 +1349,7 @@ function renderContas() {
       <div class="bar" style="background:rgba(0,0,0,.25);margin:8px 0"><div style="width:${pct}%;background:#fff"></div></div>
       <small>Usado ${brl(d.usado)} de ${brl(d.total)}</small>
       <label style="color:#fff;margin-top:8px">${c.tipo === "credito" ? "Limite total (R$)" : "Saldo de " + fmtMes(mesAtual) + " (R$)"}</label>
-      <input type="number" step="0.01" value="${d.total}" onchange="setConta('${c.id}', this.value)"></div>`;
+      <input type="number" step="0.01" value="${d.total}" onchange="setConta('${c.id}', this.value)">${c.tipo === "credito" ? htmlConferir(c) : ""}</div>`;
   }).join("") : '<p style="color:#64748b;font-size:.9rem">Nenhum cartão ou conta cadastrado ainda.</p>';
 }
 function infoLimite() {
@@ -1328,7 +1371,7 @@ function orcExtra() {
 }
 const _render0 = render;
 render = function () { _render0(); renderContas(); orcExtra(); infoLimite(); alertaVenc(); alertaFech(); };
-Object.assign(window, { addConta, setConta, remConta, orcExtra });
+Object.assign(window, { addConta, setConta, remConta, orcExtra, conferirBanco, ajustarBanco, limparAjusteBanco, _confAbertos });
 
 
 function cacheKey(uid) {
@@ -1556,7 +1599,7 @@ async function listarMsgs(avisar) {
     const novas = L.filter(m => !m.lido).length;
     const bd = $("msgBadge"); bd.textContent = novas; bd.classList.toggle("hidden", !novas);
     $("msgLista").innerHTML = L.length ? L.map(m => '<div class="item" style="flex-direction:column;align-items:stretch;gap:6px;' + (m.lido ? "opacity:.65" : "border-left:4px solid #dc2626;padding-left:8px") + '"><div style="font-size:.78rem;color:#64748b">' + esc(m.email || "") + ' · ' + esc(String(m.em || "").slice(0, 16).replace("T", " ")) + (m.lido ? "" : ' · <b style="color:#dc2626">nova</b>') + '</div><div style="white-space:pre-wrap">' + esc(m.texto || "") + '</div><div style="display:flex;gap:8px">' + (m.lido ? "" : '<button type="button" class="sec" style="padding:5px 10px;font-size:.8rem" onclick="marcarMsg(\'' + m.id + '\')">Marcar como lida</button>') + '<button type="button" class="danger" style="padding:5px 10px;font-size:.8rem" onclick="apagarMsg(\'' + m.id + '\')">Apagar</button></div></div>').join("") : '<p style="font-size:.84rem;color:#64748b">Nenhuma mensagem ainda.</p>';
-    if (avisar && novas) aviso("Você tem " + novas + (novas === 1 ? " mensagem nova" : " mensagens novas") + " em Backup & Ajustes.");
+    if (avisar && novas) aviso("Você tem " + novas + (novas === 1 ? " mensagem nova" : " mensagens novas") + " em Ajustes.");
   } catch (e) { $("msgLista").innerHTML = '<p style="font-size:.84rem;color:#dc2626">Não foi possível carregar as mensagens. Confira as regras do Firestore.</p>'; }
 }
 async function marcarMsg(id) { try { await setDoc(doc(firestore, "mensagens", id), { lido: true }, { merge: true }); listarMsgs(false); } catch (e) { aviso("Não foi possível marcar."); } }
@@ -1904,7 +1947,7 @@ function vencDM(f, mes) {
   const ult = new Date(a, m, 0).getDate();
   return String(Math.min(d, ult)).padStart(2, "0") + "/" + String(m).padStart(2, "0");
 }
-function htmlItemFixo(f, i) {
+function htmlItemFixo(f, i, compra) {
   const removing = removendoIdx === i && removendoMes === mesAtual;
   const rec = f.recGrupo && !f.fin ? ` <small style="color:#64748b">repete até ${fmtMes(f.ate)}</small>` : "";
   const picking = pagandoIdx === i && pagandoMes === mesAtual && !f.pago;
@@ -1914,7 +1957,15 @@ function htmlItemFixo(f, i) {
     : ` <small onclick="editVenc(${i})" style="color:#4f46e5;cursor:pointer;font-weight:700">+ vencimento</small>`;
   const selo = f.cartao ? " " + badgeCartao(f.cartao) : "";
   return `
-${f.guarda ? `
+${compra ? `
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 0 9px 10px;border-top:1px solid #f1f5f9">
+      <span style="min-width:0;overflow-wrap:anywhere;font-size:.95rem;color:#1e293b;${f.pago ? "text-decoration:line-through;color:#94a3b8" : ""}">${esc(f.nome)}</span>
+      <span style="display:flex;gap:6px;align-items:center;flex:none">
+        <strong class="v" style="font-size:.95rem">${brl(f.valor)}</strong>
+        <button class="sec" style="width:auto;padding:5px 8px;font-size:.78rem" onclick="abrirEdFixo(${i})" title="Editar">✏️</button>
+        <button class="danger" style="padding:5px 9px;font-size:.78rem" onclick="remFixo(${i})">X</button>
+      </span>
+    </div>` : f.guarda ? `
     <div class="item gi" style="display:block;padding:18px 0;border-bottom:1px solid #e2e8f0">
       <div style="display:flex;align-items:center;gap:10px;justify-content:space-between">
         <div style="display:flex;align-items:center;gap:4px;min-width:0">${iconeGuarda(f)}<strong style="font-size:1.12rem;overflow-wrap:anywhere;${f.pago ? "text-decoration:line-through;color:#94a3b8" : ""}">${esc(f.nome)}</strong></div>
@@ -2129,6 +2180,51 @@ function tipoDoFixo(f) {
   return f.tipo || (f.cartao ? "Cartão de crédito" : "Outras contas");
 }
 
+function htmlCartoesAgrupados(fixos, idxs) {
+  const por = {};
+  idxs.forEach(i => { const c = fixos[i].cartao || fixos[i].banco || "Cartão"; (por[c] = por[c] || []).push(i); });
+  return Object.keys(por).map(c => {
+    const is = por[c];
+    const tot = is.reduce((x, i) => x + Number(fixos[i].valor || 0), 0);
+    const todas = is.every(i => fixos[i].pago);
+    const picking = pagandoFat === c && pagandoFatMes === mesAtual && !todas;
+    const comV = is.find(i => fixos[i].venc);
+    const ven = comV !== undefined ? vencDM(fixos[comV], mesAtual) : "";
+    const forma = todas ? fixos[is[0]].formaPag : "";
+    const sel = seloMarca(c) || iconeTipo("Cartão de crédito");
+    const aEsc = c.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+    return `
+    <div style="border:1px solid #e2e8f0;border-radius:14px;padding:12px 12px 6px;margin:10px 0;background:#fff">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+        <div style="min-width:0;display:flex;align-items:center;gap:4px"><span>${sel}</span><div style="min-width:0"><strong style="font-size:1.05rem">${esc(c)}</strong><small style="display:block;color:#64748b">fatura${ven ? " · vence " + ven : ""}</small></div></div>
+        <div style="text-align:right;flex:none"><strong class="v" style="font-size:1.08rem;${todas ? "color:#94a3b8" : ""}">${brl(tot)}</strong>
+          <button class="${todas ? "ok" : "sec"}" style="display:block;width:auto;margin-top:4px;padding:6px 10px;font-size:.8rem" onclick="pagarFatura('${aEsc}')">${todas ? "✓ Paga" + (forma ? " · " + FORMAS_PAG[forma] : "") : (picking ? "Cancelar" : "Não pago")}</button></div>
+      </div>
+      ${picking ? `<div style="display:flex;gap:6px;align-items:center;padding:8px 0;flex-wrap:wrap"><small style="color:#475569;width:100%">Como foi paga a fatura?</small>${Object.entries(FORMAS_PAG).map(([k, n]) => `<button style="flex:1;width:auto;padding:8px" onclick="confirmarFatura('${aEsc}', '${k}')">${n}</button>`).join("")}</div>` : ""}
+      <div style="margin-top:8px">${is.map(i => htmlItemFixo(fixos[i], i, true)).join("")}</div>
+      ${todas ? "" : '<small style="display:block;color:#64748b;padding:6px 0 8px">Ao pagar a fatura, todas as compras do cartão ficam pagas de uma vez.</small>'}
+    </div>`;
+  }).join("");
+}
+function pagarFatura(c) {
+  const fx = db.meses[mesAtual].fixos.filter(f => f.tipo === "Cartão de crédito" && (f.cartao || f.banco || "Cartão") === c);
+  if (fx.length && fx.every(f => f.pago)) {
+    fx.forEach(f => { f.pago = false; delete f.formaPag; });
+    pagandoFat = null;
+    salvarDados();
+  } else if (pagandoFat === c && pagandoFatMes === mesAtual) {
+    pagandoFat = null;
+  } else { pagandoFat = c; pagandoFatMes = mesAtual; }
+  render();
+}
+function confirmarFatura(c, forma) {
+  db.meses[mesAtual].fixos.forEach(f => {
+    if (f.tipo === "Cartão de crédito" && (f.cartao || f.banco || "Cartão") === c) { f.pago = true; f.formaPag = forma; }
+  });
+  pagandoFat = null;
+  salvarDados();
+  render();
+}
 function htmlFixos(info) {
   const fixos = info.fixos || [];
   if (!fixos.length) return '<p style="color:#64748b;font-size:.88rem;margin:0">Nenhuma conta fixa cadastrada. Adicione acima.</p>';
@@ -2142,7 +2238,7 @@ function htmlFixos(info) {
       <div style="display:flex;justify-content:space-between;align-items:center;margin:14px 0 4px;padding-bottom:4px;border-bottom:2px solid #e2e8f0;font-weight:800;color:#334155">
         <span>${EMO_T[t] || ""} ${t === "Guardar" ? "Guardar primeiro" : t}${t === "Financiamento" ? ' <small style="font-weight:600;color:#64748b">total por mês</small>' : ""}</span><span>${brl(tot)}</span>
       </div>
-      ${idxs.map(i => htmlItemFixo(fixos[i], i)).join("")}${t === "Guardar" ? (() => { const g = idxs.filter(i => fixos[i].pago).reduce((x, i) => x + Number(fixos[i].valor || 0), 0); const pc = tot > 0 ? Math.round(g / tot * 100) : 0; return `<div style="margin:10px 0;padding:14px;border-radius:14px;background:#f8fafc;border:1px solid #e2e8f0;color:#334155"><small style="display:block;color:#64748b;font-weight:700">GUARDADO ESTE MÊS</small><div style="font-size:1.12rem;margin:4px 0 8px"><b>${brl(g)}</b> de ${brl(tot)}</div><div style="height:10px;border-radius:99px;background:#e2e8f0;overflow:hidden"><div style="height:100%;width:${pc}%;background:#16a34a"></div></div></div>` + [...new Set(idxs.map(i => fixos[i].guarda && fixos[i].guarda.inv).filter(Boolean))].map(id => { const x = (db.invest || []).find(y => y.id === id); if (!x) return ""; const at = atualDe(x), ap = num(x.aplicado), g = at - ap; return `<div style="margin:10px 0;padding:14px;border-radius:14px;background:#ecfdf5;border:1px solid #bbf7d0;color:#166534"><b>📈 ${esc(x.nome)}</b><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px"><div><small style="display:block;font-weight:700">APLICADO</small><b>${brl(ap)}</b></div><div><small style="display:block;font-weight:700">HOJE</small><b>${brl(at)}</b></div><div><small style="display:block;font-weight:700">${g >= 0 ? "RENDEU" : "VARIOU"}</small><b>${brl(g)}</b></div></div>${num(x.cdi) > 0 ? `<small style="display:block;margin-top:8px">Rende ${num(x.cdi)}% do CDI (estimativa)</small>` : ""}</div>`; }).join("") + htmlReservaEmerg(info); })() : ""}`;
+      ${t === "Cartão de crédito" ? htmlCartoesAgrupados(fixos, idxs) : idxs.map(i => htmlItemFixo(fixos[i], i)).join("")}${t === "Guardar" ? (() => { const g = idxs.filter(i => fixos[i].pago).reduce((x, i) => x + Number(fixos[i].valor || 0), 0); const pc = tot > 0 ? Math.round(g / tot * 100) : 0; return `<div style="margin:10px 0;padding:14px;border-radius:14px;background:#f8fafc;border:1px solid #e2e8f0;color:#334155"><small style="display:block;color:#64748b;font-weight:700">GUARDADO ESTE MÊS</small><div style="font-size:1.12rem;margin:4px 0 8px"><b>${brl(g)}</b> de ${brl(tot)}</div><div style="height:10px;border-radius:99px;background:#e2e8f0;overflow:hidden"><div style="height:100%;width:${pc}%;background:#16a34a"></div></div></div>` + [...new Set(idxs.map(i => fixos[i].guarda && fixos[i].guarda.inv).filter(Boolean))].map(id => { const x = (db.invest || []).find(y => y.id === id); if (!x) return ""; const at = atualDe(x), ap = num(x.aplicado), g = at - ap; return `<div style="margin:10px 0;padding:14px;border-radius:14px;background:#ecfdf5;border:1px solid #bbf7d0;color:#166534"><b>📈 ${esc(x.nome)}</b><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px"><div><small style="display:block;font-weight:700">APLICADO</small><b>${brl(ap)}</b></div><div><small style="display:block;font-weight:700">HOJE</small><b>${brl(at)}</b></div><div><small style="display:block;font-weight:700">${g >= 0 ? "RENDEU" : "VARIOU"}</small><b>${brl(g)}</b></div></div>${num(x.cdi) > 0 ? `<small style="display:block;margin-top:8px">Rende ${num(x.cdi)}% do CDI (estimativa)</small>` : ""}</div>`; }).join("") + htmlReservaEmerg(info); })() : ""}`;
   }).join("");
 }
 
@@ -2410,6 +2506,9 @@ function onFixoTipo() {
   if (fin) { document.getElementById("fixoRepete").value = "uma"; onFixoRepete(); if (!document.getElementById("fixoFinSub").options.length) document.getElementById("fixoFinSub").innerHTML = Object.entries(FIN_SUBS).map(([k, v]) => `<option value="${k}">${v[0]} ${v[1]}</option>`).join(""); prevFin(); }
   document.getElementById("boxFixoCartao").classList.toggle("hidden", !(tipo === "Cartão de crédito" || credAss || fin));
   document.getElementById("fixoCartaoLbl").textContent = fin ? "Em qual banco? (opcional, mostra a logo)" : "Em qual cartão?";
+  const _ehCt = tipo === "Cartão de crédito";
+  document.getElementById("fixoNome").placeholder = _ehCt ? "O que comprou? (ex.: Mercado)" : "Nome da conta";
+  const _bt = document.querySelector('button[onclick="addFixo()"]'); if (_bt) _bt.textContent = _ehCt ? "+ Adicionar compra no cartão" : "+ Adicionar conta fixa";
   montarChipsFixo();
   if (assin && _ultTipoFixo !== "Assinaturas") {
     document.getElementById("fixoRepete").value = "ate";
@@ -2815,7 +2914,7 @@ function toggleMetaOk(m) {
   db.resHist = db.resHist || [];
   if (!info.metaOk) {
     const v = Number(info.meta || 0);
-    if (v <= 0) { aviso("Defina uma meta maior que zero para este mês (aba Fixos & Orçamento)."); return; }
+    if (v <= 0) { aviso("Defina uma meta maior que zero para este mês (aba Fixos)."); return; }
     info.metaOk = true;
     info.metaGuardada = v;
     db.reserva = Number(db.reserva || 0) + v;
@@ -3032,7 +3131,7 @@ Object.assign(window, {
   addFixo,
   abrirEdFixo, cancelarEdFixo, salvarEdFixo,
   escolherCartaoFixo, escolherProg, toggleGuardado, onGuardInv, onGuardOnde, escolherGuardBanco, setReservaMeses, editarMediaCal, escolherCartaoChip, abrirAjuda, fecharAjuda, ajReserva, ajSet, ajCartao, ajJuros,
-  togglePago,
+  togglePago, pagarFatura, confirmarFatura,
   editVenc,
   confirmarPagamento,
   remFixo,
@@ -3055,7 +3154,7 @@ render();
 const IA_URL = "https://financaz-ia.lurodrigues98souza.workers.dev"; // endereço do Worker
 (function () {
   const css = document.createElement("style");
-  css.textContent = `#iaBtn{position:fixed;right:14px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:50;width:56px;height:56px;border-radius:50%;border:0;background:#4f46e5;color:#fff;font-size:26px;box-shadow:0 4px 14px #4f46e566;display:none}
+  css.textContent = `#iaBtn{position:fixed;right:14px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:50;width:56px;height:56px;border-radius:50%;border:0;background:#4f46e5;color:#fff;font-size:26px;box-shadow:0 4px 14px #4f46e566;display:none}
 #iaBox{position:fixed;left:0;right:0;bottom:0;top:12%;z-index:60;background:#fff;border-radius:22px 22px 0 0;box-shadow:0 -6px 24px #0003;display:none;flex-direction:column;padding-bottom:env(safe-area-inset-bottom,0px)}
 #iaBox header{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;font-weight:800;color:#1e293b;border-bottom:1px solid #e2e8f0}
 #iaMsgs{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
@@ -3179,7 +3278,7 @@ const IA_URL = "https://financaz-ia.lurodrigues98souza.workers.dev"; // endereç
         window.addGasto(); n++; mesAtual = orig;
       });
       mesAtual = orig; montarChips(); render();
-      w.innerHTML = n ? "✅ " + n + " gasto(s) lançado(s). Confira em Resumo & Gastos." : "Nada foi lançado (nenhum item marcado ou valores inválidos).";
+      w.innerHTML = n ? "✅ " + n + " gasto(s) lançado(s). Confira em Resumo." : "Nada foi lançado (nenhum item marcado ou valores inválidos).";
     };
   }
   async function lancarFoto() {
@@ -3204,7 +3303,7 @@ const IA_URL = "https://financaz-ia.lurodrigues98souza.workers.dev"; // endereç
   const s = document.createElement("style");
   s.textContent = `
 body.oculta strong,body.oculta .v,body.oculta #calTotal,body.oculta #calForma,body.oculta #resumoMes,body.oculta #resumoPagos,body.oculta #acumResumo,body.oculta #acumTabela,body.oculta #infoLimite,body.oculta #listaPlano,body.oculta .bar-head span:last-child,body.oculta .cal-d b,body.oculta #lblGuardadoTotal,body.oculta #listaContas div[style*="1.7rem"],body.oculta #listaContas small,body.oculta #listaContas input,body.oculta #orcInputs input,body.oculta #inpRenda,body.oculta #inpMeta,body.oculta #alertaVenc .v{filter:blur(7px)}
-#olhoBtn{position:fixed;left:14px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:50;width:48px;height:48px;border-radius:50%;background:#fff;color:#000;border:1px solid #cbd5e1;font-size:22px;padding:0;display:none;box-shadow:0 2px 8px #0002}
+#olhoBtn{position:fixed;left:14px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:50;width:48px;height:48px;border-radius:50%;background:#fff;color:#000;border:1px solid #cbd5e1;font-size:22px;padding:0;display:none;box-shadow:0 2px 8px #0002}
 #shBox{position:fixed;inset:0;z-index:70;background:#f1f5f9;display:none;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
 #shBox header{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;background:#4f46e5;color:#fff;font-weight:800}
 #shBox header button{width:auto;background:#fff;color:#4f46e5;padding:6px 12px}
@@ -3243,7 +3342,7 @@ function alertaVenc() {
   const ab = !!window.__vencAberto;
   const corpo = L.slice(0, 5).map(o => '<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0;color:' + corVenc(o.d) + '"><span>' + (seloMarca(o.f.nome, o.f.cartao) || "") + esc(o.f.nome) + ' · ' + txt(o.d) + '</span><b class="v">' + brl(o.f.valor) + '</b></div>').join("") +
     (L.length > 5 ? '<div style="color:#64748b;margin-top:2px">e mais ' + (L.length - 5) + '…</div>' : "") +
-    '<button type="button" class="sec" style="margin-top:8px;padding:7px 10px;font-size:.82rem" onclick="setTab(\'fixos\')">Ver em Fixos & Orçamento</button>';
+    '<button type="button" class="sec" style="margin-top:8px;padding:7px 10px;font-size:.82rem" onclick="setTab(\'fixos\')">Ver em Fixos</button>';
   el.innerHTML = '<div style="background:#fff7ed;border:1px solid #fdba74;border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:.88rem"><div role="button" tabindex="0" aria-expanded="' + ab + '" onclick="toggleVenc()" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();toggleVenc()}" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;user-select:none"><b>⏰ Vencimentos próximos (' + L.length + ')</b><span style="color:#9a3412;transition:transform .15s;transform:rotate(' + (ab ? 0 : -90) + 'deg)">▾</span></div>' + (ab ? '<div style="margin-top:6px">' + corpo + '</div>' : "") + '</div>';
 }
 
@@ -3918,7 +4017,7 @@ btnTema.onclick = () => { temaEscuro = !temaEscuro; try { localStorage.setItem("
 // ---- Tutorial ----
 const TUT = [
   ["👋", "Bem-vindo!", "Aqui você controla renda, contas fixas e gastos do mês em um só lugar."],
-  ["📝", "Lance seus gastos", "Na primeira aba você adiciona gastos, escolhe a categoria e vê o calendário do mês."],
+  ["📝", "Lance seus gastos", "Na aba Resumo você adiciona gastos, escolhe a categoria e vê o calendário do mês."],
   ["🎯", "Orçamento e alertas", "Defina quanto quer gastar por categoria. O app avisa quando chegar a 80% e a 100%."],
   ["💳", "Cartões e limites", "Cadastre seus cartões e veja quanto do limite já está comprometido."],
   ["📷", "Lance pela foto", "No botão de IA, mande a foto de uma fatura ou nota e os gastos são preenchidos."],
@@ -4329,7 +4428,7 @@ Object.assign(window, { addVenda, pagarVenda, remVenda, registrarVenda });
 
 // ===== Layout v17: abas com ícones e blocos recolhíveis =====
 (function () {
-  const ICONES = { Resumo: ["🧾", "Resumo & Gastos"], Fixos: ["📅", "Fixos & Orçamento"], Guardado: ["🎯", "Guardado & Meta 12m"], Contas: ["💳", "Cartões, Débito & Pix"], Invest: ["📈", "Investimentos"], Backup: ["⚙️", "Backup & Ajustes"] };
+  const ICONES = { Resumo: ["🧾", "Resumo"], Fixos: ["📅", "Fixos"], Guardado: ["🎯", "Guardado"], Contas: ["💳", "Cartões"], Invest: ["📈", "Invest."], Backup: ["⚙️", "Ajustes"] };
   const barra = document.querySelector(".tabs"); if (!barra) return;
   Object.keys(ICONES).forEach(k => {
     const b = document.getElementById("btnTab" + k); if (!b) return;
@@ -4338,7 +4437,7 @@ Object.assign(window, { addVenda, pagarVenda, remVenda, registrarVenda });
   });
   const ub = document.querySelector("#appContent .user-bar"); if (ub && ub.parentNode) ub.parentNode.insertBefore(barra, ub.nextSibling);
   const _st = setTab;
-  setTab = function (t) { _st(t); const b = document.getElementById("btnTab" + t.charAt(0).toUpperCase() + t.slice(1)); if (b && b.scrollIntoView) { try { b.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" }); } catch (e) {} } };
+  let _ult = null; setTab = function (t) { _st(t); if (t !== _ult) { if (_ult !== null) { try { window.scrollTo(0, 0); } catch (e) {} } _ult = t; } };
   window.setTab = setTab;
   let F = {}; try { F = JSON.parse(localStorage.getItem("fin_fech") || "{}"); } catch (e) {}
   document.querySelectorAll("#appContent .card > h2").forEach(h => {
@@ -4375,7 +4474,7 @@ Object.assign(window, { addVenda, pagarVenda, remVenda, registrarVenda });
 })();
 
 // ===== Atualização automática =====
-const APP_VER = "2026-12-14-84";
+const APP_VER = "2026-12-14-88";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
