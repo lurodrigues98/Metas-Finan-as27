@@ -1694,7 +1694,7 @@ function ajCalcular() {
     itens.push({ key: "f" + i, nome: f.nome, valor: Number(f.valor || 0), rank: ajRank(f), tipo: tipoDoFixo(f), f });
   });
   const jaGasto = calc.gastosTotal;
-  const variavel = Math.max(0, calc.orcTotal - calc.gastosTotal);
+  const variavel = 0; // a ajuda cuida só das contas; gastos do dia a dia ficam de fora
   const base = (typeof a.saldoConta === "number") ? a.saldoConta : renda - jaGasto;
   const D = base - a.reserva;
   const dec = {};
@@ -4375,7 +4375,7 @@ Object.assign(window, { addVenda, pagarVenda, remVenda, registrarVenda });
 })();
 
 // ===== Atualização automática =====
-const APP_VER = "2026-12-14-83";
+const APP_VER = "2026-12-14-84";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
