@@ -1268,7 +1268,16 @@ function itensCredito(c) {
   return out;
 }
 function usadoCredito(c) {
-  return itensCredito(c).reduce((x, o) => x + o.valor, 0) + Number(c.ajuste || 0);
+  return itensCredito(c).reduce((x, o) => x + o.valor, 0) + getAj(c);
+}
+function getAj(c) { return c.tipo === "credito" ? Number(c.ajuste || 0) : Number(((c.ajustes || {})[mesAtual]) || 0); }
+function setAj(c, v) {
+  if (c.tipo === "credito") { if (v) c.ajuste = v; else delete c.ajuste; }
+  else { c.ajustes = c.ajustes || {}; if (v) c.ajustes[mesAtual] = v; else delete c.ajustes[mesAtual]; }
+}
+function itensConta(c) {
+  if (c.tipo === "credito") return itensCredito(c).sort((a, b) => a.mes < b.mes ? -1 : a.mes > b.mes ? 1 : 0).map(o => ({ nome: o.nome, info: "fatura " + fmtMes(o.mes) + " · " + o.motivo, valor: o.valor }));
+  return ((db.meses[mesAtual] || {}).gastos || []).filter(x => x.forma === c.tipo && (c.tipo === "pix" || x.cartao === c.nome)).map(x => ({ nome: x.desc, info: x.data ? x.data.slice(8, 10) + "/" + x.data.slice(5, 7) : "", valor: Number(x.valor || 0) }));
 }
 function contaDisp(c) {
   const todos = Object.values(db.meses);
@@ -1277,7 +1286,7 @@ function contaDisp(c) {
   }
   const tot = Number(((db.saldos || {})[mesAtual] || {})[c.id] || 0);
   const g = (db.meses[mesAtual].gastos || []).filter(x => x.forma === c.tipo && (c.tipo === "pix" || x.cartao === c.nome));
-  return { total: tot, usado: g.reduce((a, x) => a + Number(x.valor || 0), 0) };
+  return { total: tot, usado: g.reduce((a, x) => a + Number(x.valor || 0), 0) + getAj(c) };
 }
 function addConta() {
   const tipo = document.getElementById("ctTipo").value;
@@ -1298,20 +1307,21 @@ function setConta(id, v) {
 function remConta(id) { db.contas = db.contas.filter(x => x.id !== id); salvarDados(); montarCartoes(); render(); }
 const _confAbertos = {};
 function htmlConferir(c) {
-  const it = itensCredito(c).sort((a, b) => a.mes < b.mes ? -1 : a.mes > b.mes ? 1 : 0);
-  const aj = Number(c.ajuste || 0);
-  const lin = it.length ? it.map(o => `<div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-top:1px solid rgba(255,255,255,.2);font-size:.82rem"><span style="min-width:0;overflow-wrap:anywhere">${esc(o.nome)} <small style="opacity:.8">· fatura ${fmtMes(o.mes)} · ${o.motivo}</small></span><b>${brl(o.valor)}</b></div>`).join("") : '<div style="font-size:.82rem;opacity:.9">Nenhuma compra em aberto neste cartão.</div>';
+  const it = itensConta(c);
+  const aj = getAj(c);
+  const cred = c.tipo === "credito";
+  const lin = it.length ? it.map(o => `<div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-top:1px solid rgba(255,255,255,.2);font-size:.82rem"><span style="min-width:0;overflow-wrap:anywhere">${esc(o.nome)} <small style="opacity:.8">${o.info ? "· " + o.info : ""}</small></span><b>${brl(o.valor)}</b></div>`).join("") : '<div style="font-size:.82rem;opacity:.9">${cred ? "Nenhuma compra em aberto neste cartão." : "Nenhum gasto lançado neste mês."}</div>';
   return `<details style="margin-top:12px;background:rgba(0,0,0,.18);border-radius:12px;padding:10px 12px" ${_confAbertos[c.id] ? "open" : ""} ontoggle="_confAbertos['${c.id}']=this.open">
     <summary style="cursor:pointer;font-weight:800">🔎 Conferir com o banco</summary>
-    <div style="font-size:.84rem;margin:8px 0 4px">Digite o limite disponível que aparece no app do seu banco agora:</div>
+    <div style="font-size:.84rem;margin:8px 0 4px">${cred ? "Digite o limite disponível que aparece no app do seu banco agora:" : "Digite o saldo disponível que aparece no app do seu banco agora:"}</div>
     <input type="number" step="0.01" inputmode="decimal" id="confv_${c.id}" placeholder="Disponível no banco (R$)">
     <button style="margin-top:8px" onclick="conferirBanco('${c.id}')">Comparar</button>
     <div id="confr_${c.id}" style="margin-top:10px;font-size:.88rem"></div>
-    ${aj ? `<div style="margin-top:10px;font-size:.84rem">Ajuste atual: <b>${brl(aj)}</b> (gastos do banco que não estão no app) <button class="danger" style="width:auto;padding:4px 10px;font-size:.78rem" onclick="limparAjusteBanco('${c.id}')">Remover</button></div>` : ""}
-    <div style="font-weight:800;margin:12px 0 4px;font-size:.86rem">O que o app está contando como usado:</div>
+    ${aj ? `<div style="margin-top:10px;font-size:.84rem">Ajuste atual: <b>${brl(aj)}</b> (que estão no banco e não no app${cred ? "" : ", só neste mês"}) <button class="danger" style="width:auto;padding:4px 10px;font-size:.78rem" onclick="limparAjusteBanco('${c.id}')">Remover</button></div>` : ""}
+    <div style="font-weight:800;margin:12px 0 4px;font-size:.86rem">${cred ? "O que o app está contando como usado:" : "Gastos que o app lançou em " + fmtMes(mesAtual) + ":"}</div>
     ${lin}
     ${aj ? `<div style="display:flex;justify-content:space-between;padding:4px 0;border-top:1px solid rgba(255,255,255,.2);font-size:.82rem"><span>Ajuste pelo banco</span><b>${brl(aj)}</b></div>` : ""}
-    <small style="display:block;margin-top:8px;opacity:.9">Compare esta lista com a fatura do banco. O que estiver no banco e não estiver aqui é o motivo da diferença (compra antiga, juros, parcela de antes do app, estorno).</small>
+    <small style="display:block;margin-top:8px;opacity:.9">Compare esta lista com o extrato do banco. O que estiver no banco e não estiver aqui é o motivo da diferença (gasto não lançado, tarifa, juros, estorno${cred ? "" : ", ou o saldo digitado estar desatualizado"}).</small>
   </details>`;
 }
 function conferirBanco(id) {
@@ -1321,18 +1331,18 @@ function conferirBanco(id) {
   if (isNaN(v)) { out.textContent = "Digite o valor que aparece no banco."; return; }
   const d = contaDisp(c), app = d.total - d.usado, dif = Math.round((app - v) * 100) / 100;
   if (Math.abs(dif) < 0.01) { out.innerHTML = "✅ Bate certinho: " + brl(app) + "."; return; }
-  const sem = d.usado - Number(c.ajuste || 0);
+  const sem = d.usado - getAj(c);
   const novoAj = Math.round((d.total - v - sem) * 100) / 100;
-  out.innerHTML = `Banco: <b>${brl(v)}</b><br>App: <b>${brl(app)}</b><br>${dif > 0 ? "No banco tem <b>" + brl(dif) + " a mais usado</b> do que o app mostra." : "O app mostra <b>" + brl(-dif) + " a mais usado</b> do que o banco."}<br><button style="margin-top:8px" onclick="ajustarBanco('${id}', ${novoAj})">Igualar o app ao banco</button><small style="display:block;margin-top:6px;opacity:.9">Isso guarda ${brl(novoAj)} como "gastos fora do app" e o limite passa a bater. Confira a lista abaixo para achar o que falta lançar.</small>`;
+  out.innerHTML = `Banco: <b>${brl(v)}</b><br>App: <b>${brl(app)}</b><br>${dif > 0 ? "No banco tem <b>" + brl(dif) + " a mais usado</b> do que o app mostra." : "O app mostra <b>" + brl(-dif) + " a mais usado</b> do que o banco."}<br><button style="margin-top:8px" onclick="ajustarBanco('${id}', ${novoAj})">Igualar o app ao banco</button><small style="display:block;margin-top:6px;opacity:.9">Isso guarda ${brl(novoAj)} como "fora do app" e o valor passa a bater. Confira a lista abaixo para achar o que falta lançar.</small>`;
 }
 function ajustarBanco(id, v) {
   const c = (db.contas || []).find(x => x.id === id); if (!c) return;
-  c.ajuste = Number(v) || 0;
-  salvarDados(); render(); aviso("Limite igualado ao do banco.");
+  setAj(c, Number(v) || 0);
+  salvarDados(); render(); aviso("Igualado ao valor do banco.");
 }
 function limparAjusteBanco(id) {
   const c = (db.contas || []).find(x => x.id === id); if (!c) return;
-  delete c.ajuste; salvarDados(); render();
+  setAj(c, 0); salvarDados(); render();
 }
 function renderContas() {
   const el = document.getElementById("listaContas"); if (!el) return;
@@ -1349,7 +1359,7 @@ function renderContas() {
       <div class="bar" style="background:rgba(0,0,0,.25);margin:8px 0"><div style="width:${pct}%;background:#fff"></div></div>
       <small>Usado ${brl(d.usado)} de ${brl(d.total)}</small>
       <label style="color:#fff;margin-top:8px">${c.tipo === "credito" ? "Limite total (R$)" : "Saldo de " + fmtMes(mesAtual) + " (R$)"}</label>
-      <input type="number" step="0.01" value="${d.total}" onchange="setConta('${c.id}', this.value)">${c.tipo === "credito" ? htmlConferir(c) : ""}</div>`;
+      <input type="number" step="0.01" value="${d.total}" onchange="setConta('${c.id}', this.value)">${htmlConferir(c)}</div>`;
   }).join("") : '<p style="color:#64748b;font-size:.9rem">Nenhum cartão ou conta cadastrado ainda.</p>';
 }
 function infoLimite() {
@@ -4474,7 +4484,7 @@ Object.assign(window, { addVenda, pagarVenda, remVenda, registrarVenda });
 })();
 
 // ===== Atualização automática =====
-const APP_VER = "2026-12-14-88";
+const APP_VER = "2026-12-14-89";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
