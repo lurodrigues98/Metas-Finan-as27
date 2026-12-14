@@ -1695,7 +1695,8 @@ function ajCalcular() {
   });
   const jaGasto = calc.gastosTotal;
   const variavel = Math.max(0, calc.orcTotal - calc.gastosTotal);
-  const D = renda - jaGasto - a.reserva;
+  const base = (typeof a.saldoConta === "number") ? a.saldoConta : renda - jaGasto;
+  const D = base - a.reserva;
   const dec = {};
   itens.forEach(it => { dec[it.key] = "pix"; });
   if (meta > 0) dec.meta = "pix";
@@ -1713,13 +1714,13 @@ function ajCalcular() {
   if (meta > 0) { if (dec.meta === "cortar") tot.cortar += meta; else tot.pix += meta; }
   const saldo = D - tot.pix;
   const need = variavel + itens.reduce((s, x) => s + x.valor, 0) + meta;
-  return { itens, dec, tot, saldo, D, renda, meta, variavel, jaGasto, need, a, maxCartao };
+  return { itens, dec, tot, saldo, D, renda, meta, variavel, jaGasto, base, need, a, maxCartao };
 }
 function renderAjuda() {
   const el = document.getElementById("ajResumo"); if (!el || !db.meses[mesAtual]) return;
   const c = ajCalcular();
   const card = document.getElementById("cardAjuda");
-  const falta = c.need - (c.renda - c.jaGasto);
+  const falta = c.need - c.base;
   if (falta > 0.005 && !AJ.aberto) {
     card.style.background = "#fee2e2"; card.style.border = "2px solid #fca5a5";
     el.innerHTML = "⚠️ <b>Este mês faltam " + brl(falta) + "</b>: as contas passam da sua renda. Quer ver o que pagar, o que passar no cartão e o que cortar?";
@@ -1735,6 +1736,8 @@ function renderAjuda() {
 }
 function abrirAjuda() { AJ.aberto = true; AJ.ov = {}; renderAjuda(); }
 function fecharAjuda() { AJ.aberto = false; renderAjuda(); }
+function ajSaldo(v) { const n = parseFloat(v); ajDb().saldoConta = isNaN(n) ? null : Math.max(0, n); AJ.ov = {}; salvarDados(); renderAjuda(); }
+window.ajSaldo = ajSaldo;
 function ajReserva(v) { const n = parseFloat(v); ajDb().reserva = isNaN(n) || n < 0 ? 0 : n; AJ.ov = {}; salvarDados(); renderAjuda(); }
 function ajSet(k, d) { AJ.ov[k] = d; renderAjuda(); }
 function ajCartao(n) { AJ.cartao = n; renderAjuda(); }
@@ -1799,9 +1802,11 @@ function renderPlano(c) {
   box.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center"><small>Uma ajuda para organizar. Quem decide é você.</small><button class="sec" style="width:auto;padding:6px 10px;font-size:.78rem" onclick="fecharAjuda()">Fechar</button></div>
     <div style="margin-top:10px;font-size:.88rem">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>💵 Quanto tenho na conta hoje</span><input type="number" step="0.01" inputmode="decimal" id="ajSaldoIn" value="${typeof a.saldoConta === "number" ? a.saldoConta : ""}" placeholder="${brl(c.base)}" onchange="ajSaldo(this.value)" style="width:130px;text-align:right;padding:6px 8px;margin:0"></div>
+      ${typeof a.saldoConta === "number" ? "" : `<small style="color:#64748b;display:block;margin:2px 0 4px">Digite o saldo que aparece no seu banco hoje. Enquanto você não digitar, uso a renda menos o que você já gastou.</small>`}
       <div style="display:flex;justify-content:space-between"><span>🛟 Reserva no Pix</span><b>− ${brl(a.reserva)}</b></div>
       <div style="display:flex;justify-content:space-between;border-top:1px solid #e2e8f0;margin-top:4px;padding-top:6px"><span>Disponível para contas</span><b>${brl(c.D)}</b></div>
-      <small style="color:#64748b;display:block;margin:-2px 0 2px">Já descontado: o que você gastou neste mês e a reserva.</small>
+      <small style="color:#64748b;display:block;margin:-2px 0 2px">O que sobra depois de pagar tudo fica na sua conta, para Pix ou débito.</small>
       <div style="display:flex;justify-content:space-between"><span>Total das contas${c.meta > 0 ? " e meta" : ""}</span><b>${brl(c.need)}</b></div>
     </div>
     <div style="margin-top:10px;font-size:.78rem;font-weight:800;color:#64748b">QUANTO DEIXAR DE RESERVA NO PIX</div>
@@ -4370,7 +4375,7 @@ Object.assign(window, { addVenda, pagarVenda, remVenda, registrarVenda });
 })();
 
 // ===== Atualização automática =====
-const APP_VER = "2026-12-14-82";
+const APP_VER = "2026-12-14-83";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
