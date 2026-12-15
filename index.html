@@ -172,6 +172,9 @@
 .tp .pb{height:10px;border-radius:99px;background:#e2e8f0;overflow:hidden;margin:8px 0 4px}.tp .pb div{height:100%;background:#4f46e5}
 .tp .lp{background:#e2e8f0;color:#0f172a;border-radius:8px;padding:4px 8px;font-size:.85rem;cursor:pointer;border:0;width:auto}
 .tp .ch{display:flex;gap:8px;flex-wrap:wrap}.tp .ch button{width:auto;padding:9px 12px;font-size:.9rem}
+#cardOrcPlan{display:none !important}
+.tp .ln>span:first-child{flex:1;min-width:0}.tp .ln>span:last-child{flex:none}
+.tp .sb{display:block;font-size:.8rem;color:#64748b;margin-top:2px;line-height:1.3;font-weight:400}
 .opg{margin-top:8px;display:grid;gap:6px}
 .opg .lin{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:.92rem;color:#475569}
 .opg .pl{border-radius:99px;padding:6px 12px;font-weight:700;font-size:.9rem;cursor:pointer;border:0;width:auto}
@@ -413,7 +416,7 @@
         <div id="ajBox" class="hidden"></div>
       </div>
 
-      <div class="card">
+      <div class="card" id="cardOrcPlan">
         <h2>Orçamento planejado (R$)</h2>
         <div class="grid" id="orcInputs"></div>
       </div>
@@ -735,7 +738,7 @@ const firestore = getFirestore(app);
 let currentUser = null;
 let pagandoIdx = null;
 let orcPagAberto = null, orcPagCartao = null;
-let jtEdit = false, plEdit = null;
+let jtEdit = false, plEdit = null, plVal = null, plForma = "", plCartao = "", plCorrigir = false;
 let edGuard = null, adiandoFat = null, adiandoIdx = null, adiandoMes = null, adiarSel = "", adiarDia = 5, adiarJuros = "", adiarManual = false;
 let pagandoFat = null, pagandoFatMes = "", fatSel = {}, fatFormaSel = "";
 let pagandoMes = "";
@@ -4793,7 +4796,9 @@ function atualizarDetSaidas() {
       <div class="ch"><button onclick="jtSalvar()">Salvar</button>${jtManual ? '<button class="sec" onclick="jtAuto()">Voltar ao automático</button>' : ""}<button class="sec" onclick="jtFechar()">Cancelar</button></div>
       <small style="color:#64748b">${jtManual ? "Você definiu este valor. O automático seria o que sobrou do mês anterior." : "Hoje está automático: vem do que sobrou do mês anterior. Se mudar, vale só para este mês e os seguintes partem dele."}</small></div>` ;
   // lista do planejado
-  const cats = Object.keys(CATS).map(k => ({ k, v: Number((info.orc || {})[k] || 0) })).filter(x => x.v > 0).sort((x, y) => y.v - x.v);
+  const todasCats = Object.keys(CATS).map(k => ({ k, v: Number((info.orc || {})[k] || 0) }));
+  const cats = todasCats.filter(x => x.v > 0).sort((x, y) => y.v - x.v);
+  const vazias = todasCats.filter(x => !(x.v > 0)).map(x => ({ nome: nomeCat(x.k), cor: "#cbd5e1", v: 0, k: x.k }));
   const orcTotal = cats.reduce((x, y) => x + y.v, 0);
   const extra = Math.max(0, c.gastosTotal - orcTotal);
   const linhas = cats.map(x => ({ nome: nomeCat(x.k), cor: corCat(x.k), v: x.v, k: x.k }));
@@ -4801,12 +4806,22 @@ function atualizarDetSaidas() {
   if (meta > 0) linhas.push({ nome: "🎯 Meta de guardar", cor: "#7c3aed", v: meta, k: null });
   const denom = Math.max(sobra, plan, 1);
   const barra = linhas.map(l => `<div style="width:${Math.max(1, l.v / denom * 100)}%;background:${l.cor}"></div>`).join("") + (livre > 0 ? `<div style="flex:1;background:#cbd5e1"></div>` : "");
-  const rows = linhas.map(l => {
+  const rowHtml = l => {
     const pg = l.k ? (info.orcPag || {})[l.k] : null;
-    const tag = pg ? `<span class="pg ${pg.forma === "credito" ? "cr" : "px"}">${pg.forma === "credito" ? "Crédito " + esc(pg.cartao || "") : pg.forma === "debito" ? "Débito" : "Pix"}</span>` : "";
-    const ed2 = plEdit === l.k && l.k ? `<div class="pn" style="margin:0 0 6px"><label style="font-size:.85rem;font-weight:700;color:#475569">Quanto planejo gastar (R$)<input type="number" step="0.01" inputmode="decimal" id="plv_${l.k}" value="${l.v}"></label><div class="ch"><button onclick="plSalvar('${l.k}')">Salvar</button><button class="sec" onclick="plComoPagar('${l.k}')">Como vou pagar</button><button class="sec" onclick="plFechar()">Cancelar</button></div></div>` : "";
-    return `<div class="ln"><span><i class="dd" style="background:${l.cor}"></i><span style="min-width:0;overflow-wrap:anywhere">${esc(l.nome)} ${tag}</span></span><span style="gap:6px;flex-wrap:nowrap"><b style="white-space:nowrap">${brl(l.v)}</b>${l.k ? `<button class="lp" onclick="plAbrir('${l.k}')" title="Editar">✏️</button>` : ""}</span></div>${ed2}`;
-  }).join("");
+    let sub = "";
+    if (l.k && l.v > 0) {
+      let f = "forma de pagar não escolhida";
+      if (pg && pg.forma === "credito") { const fv = plFatVenc(pg.cartao); f = "💳 Crédito " + esc(pg.cartao || "") + (fv ? " · fatura vence " + fv : ""); }
+      else if (pg && pg.forma === "debito") f = "🏧 Débito";
+      else if (pg) f = "⚡ Pix";
+      sub = `<span class="sb">${f} · ≈ ${brl(l.v / 4.33)} por semana</span>`;
+    } else if (l.k) sub = `<span class="sb">não planejado</span>`;
+    const ed2 = plEdit === l.k && l.k ? plEditorHtml(l.k, l.v) : "";
+    const zero = l.k && !(l.v > 0);
+    return `<div class="ln"><span><i class="dd" style="background:${l.cor}"></i><span style="display:block;min-width:0;overflow-wrap:anywhere">${esc(l.nome)}${sub}</span></span><span style="gap:6px;flex-wrap:nowrap"><b style="white-space:nowrap;${zero ? "color:#94a3b8;font-weight:600" : ""}">${brl(l.v)}</b>${l.k ? `<button class="lp" onclick="plAbrir('${l.k}')" title="Editar">✏️</button>` : ""}</span></div>${ed2}`;
+  };
+  const rows = linhas.map(rowHtml).join("") + vazias.map(rowHtml).join("");
+  const credTot = cats.filter(x => ((info.orcPag || {})[x.k] || {}).forma === "credito").reduce((x, y) => x + y.v, 0);
   // guardar
   const reserva = Number(db.reserva || 0), obj = Number((db.plano || {}).meta12 || 0);
   let exp = "";
@@ -4831,8 +4846,10 @@ function atualizarDetSaidas() {
     <h4>${sobra > 0 ? "Do que sobrou, você planejou gastar:" : "Gastos planejados para este mês:"}</h4>
     <div style="font-size:.88rem;color:#64748b">${sobra > 0 ? "Dos <b style='color:#0f172a'>" + brl(sobra) + "</b> que sobraram das contas:" : "Neste mês as contas já passam do dinheiro que você tem."}</div>
     ${linhas.length ? `<div class="br">${barra}</div>` : ""}
+    <small style="display:block;color:#64748b;margin:6px 0 2px">Toque no ✏️ para planejar o gasto. O que ficar em branco não entra na soma.</small>
     <div>${rows}</div>
-    ${linhas.length ? `<div class="ln"><span>Total planejado</span><b>${brl(plan)}</b></div>` : `<div style="font-size:.9rem;color:#64748b;padding:8px 0">Você ainda não definiu gastos planejados. Faça isso em "Orçamento planejado", mais abaixo.</div>`}
+    ${linhas.length ? `<div class="ln"><span>Total planejado</span><b>${brl(plan)}</b></div>` : ""}
+    ${credTot > 0 ? `<small style="display:block;color:#64748b;margin:2px 0 6px">Sai da conta neste mês: <b style="color:#0f172a">${brl(orcTotal - credTot)}</b> · Vira fatura do cartão: <b style="color:#0f172a">${brl(credTot)}</b></small>` : ""}
     <div class="ln" style="border-top:2px solid #0f172a;font-weight:800"><span><i class="dd" style="background:${livre >= 0 ? "#cbd5e1" : "#dc2626"}"></i>${livre >= 0 ? "Sem destino ainda" : "Faltam"}</span><b style="color:${cor(livre)}">${brl(Math.abs(livre))}</b></div>
     <small style="display:block;margin-top:6px;color:#64748b">${livre >= 0 ? "“Sem destino” é o dinheiro que não tem gasto planejado. Você pode guardar ou usar como quiser." : "O dinheiro do mês não cobre o planejado. Veja “Não sabe como pagar suas contas?” mais abaixo."}</small>
     <h4>Guardar dinheiro</h4>
@@ -4850,26 +4867,84 @@ function jtSalvar() {
   jtEdit = false; salvarDados(); render();
 }
 function jtAuto() { delete db.meses[mesAtual].jaTenho; jtEdit = false; salvarDados(); render(); }
-function plAbrir(k) { plEdit = plEdit === k ? null : k; atualizarDetSaidas(); }
-function plFechar() { plEdit = null; atualizarDetSaidas(); }
+function plStash(k) { const e = document.getElementById("plv_" + k); if (e) plVal = e.value; }
+function plReset() { plEdit = null; plVal = null; plForma = ""; plCartao = ""; plCorrigir = false; }
+function plFatVenc(n) {
+  const c = (db.cartoes || {})[n] || {};
+  if (!(c.vira > 0 && c.venc > 0)) return "";
+  const p2 = x => String(x).padStart(2, "0");
+  const f1 = faturaDe(mesAtual + "-" + p2(c.vira), c.vira, c.venc).mes;
+  return p2(c.venc) + "/" + f1.slice(5, 7);
+}
+function plEditorHtml(k, v) {
+  const val = plVal !== null ? plVal : (v > 0 ? v : "");
+  const B = (on, fn, t) => `<button class="${on ? "" : "sec"}" onclick="${fn}">${t}</button>`;
+  let cart = "";
+  if (plForma === "credito") {
+    const nomes = nomesCartoes();
+    const c = plCartao ? (db.cartoes || {})[plCartao] || {} : null;
+    const temDatas = c && c.vira > 0 && c.venc > 0;
+    let datas = "";
+    if (plCartao && temDatas && !plCorrigir) {
+      datas = `<small style="color:#475569">${orcPagFatura(plCartao)}<br>Cartão vira dia ${c.vira} · vence dia ${c.venc} · <u onclick="plCorrigirDatas('${k}')" style="color:#4f46e5;font-weight:700;cursor:pointer">✏️ Corrigir</u></small>`;
+    } else if (plCartao) {
+      datas = `<strong style="font-size:.9rem">${esc(plCartao)}: dias do cartão</strong>
+        <div style="display:flex;gap:8px"><label style="flex:1;font-size:.85rem;font-weight:700;color:#475569">Dia que vira<input type="number" min="1" max="31" inputmode="numeric" id="plvira" value="${(c && c.vira) || ""}"></label><label style="flex:1;font-size:.85rem;font-weight:700;color:#475569">Dia que vence<input type="number" min="1" max="31" inputmode="numeric" id="plvenc" value="${(c && c.venc) || ""}"></label></div>
+        ${temDatas ? '<small style="color:#64748b">Vale para as próximas compras e gastos planejados. O que já foi lançado não muda sozinho.</small>' : ""}`;
+    }
+    cart = `<strong style="font-size:.9rem">Qual cartão?</strong><div class="ch">${nomes.map((n, i) => B(plCartao === n, `plSetCartao('${k}',${i})`, esc(n))).join("")}</div>${datas}`;
+  }
+  return `<div class="pn" style="margin:0 0 6px">
+    <label style="font-size:.85rem;font-weight:700;color:#475569">Quanto planejo gastar (R$)<input type="number" step="0.01" inputmode="decimal" id="plv_${k}" value="${val}" oninput="plSemana(this.value)" placeholder="Em branco = não planejei"></label>
+    <small id="plsem" style="color:#64748b">${parseFloat(val) > 0 ? "≈ " + brl(parseFloat(val) / 4.33) + " por semana" : ""}</small>
+    <strong style="font-size:.9rem">Como vou pagar (opcional)</strong>
+    <div class="ch">${B(plForma === "pix", `plSetForma('${k}','pix')`, "⚡ Pix")}${B(plForma === "debito", `plSetForma('${k}','debito')`, "🏧 Débito")}${B(plForma === "credito", `plSetForma('${k}','credito')`, "💳 Crédito")}</div>
+    ${cart}
+    <div class="ch"><button onclick="plSalvar('${k}')">Salvar</button><button class="sec" onclick="plFechar()">Cancelar</button></div>
+  </div>`;
+}
+function plSemana(v) { const e = document.getElementById("plsem"); if (e) { const n = parseFloat(v); e.textContent = n > 0 ? "≈ " + brl(n / 4.33) + " por semana" : ""; } }
+function plAbrir(k) {
+  if (plEdit === k) { plReset(); atualizarDetSaidas(); return; }
+  const pg = orcPagGet(k);
+  plReset(); plEdit = k; plForma = pg ? pg.forma : ""; plCartao = pg && pg.cartao ? pg.cartao : "";
+  atualizarDetSaidas();
+}
+function plFechar() { plReset(); atualizarDetSaidas(); }
+function plSetForma(k, f) { plStash(k); plForma = plForma === f ? "" : f; plCorrigir = false; atualizarDetSaidas(); }
+function plSetCartao(k, i) { plStash(k); plCartao = nomesCartoes()[i]; plCorrigir = false; atualizarDetSaidas(); }
+function plCorrigirDatas(k) { plStash(k); plCorrigir = !plCorrigir; atualizarDetSaidas(); }
 function plSalvar(k) {
-  const v = parseFloat(document.getElementById("plv_" + k).value);
+  const raw = document.getElementById("plv_" + k).value;
+  const v = raw === "" ? 0 : parseFloat(raw);
   if (isNaN(v) || v < 0) { aviso("Digite um valor válido."); return; }
-  db.meses[mesAtual].orc[k] = v; plEdit = null; salvarDados(); render();
+  if (v > 0 && plForma === "credito") {
+    if (!plCartao) { aviso("Escolha o cartão."); return; }
+    const ev = document.getElementById("plvira"), ec = document.getElementById("plvenc");
+    if (ev && ec) {
+      const vira = parseInt(ev.value), venc = parseInt(ec.value);
+      if (!(vira >= 1 && vira <= 31) || !(venc >= 1 && venc <= 31)) { aviso("Informe o dia que vira e o dia que vence (1 a 31)."); return; }
+      db.cartoes = db.cartoes || {};
+      db.cartoes[plCartao] = { ...(db.cartoes[plCartao] || {}), vira, venc };
+    }
+  }
+  const info = db.meses[mesAtual]; info.orc = info.orc || {};
+  info.orc[k] = v;
+  info.orcPag = info.orcPag || {};
+  if (v > 0 && plForma) info.orcPag[k] = plForma === "credito" ? { forma: "credito", cartao: plCartao } : { forma: plForma };
+  else delete info.orcPag[k];
+  plReset(); salvarDados(); render();
 }
-function plComoPagar(k) {
-  plEdit = null; orcPagAberto = k; orcPagCartao = null; render();
-  const el = document.getElementById("orcpag_" + k); if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
-}
+function plComoPagar(k) { plAbrir(k); }
 function objEditar() { window._objEd = !window._objEd; atualizarDetSaidas(); }
 function objFechar() { window._objEd = false; atualizarDetSaidas(); }
 function objSalvar() {
   const v = parseFloat(document.getElementById("objVal").value);
   db.plano = { ...(db.plano || {}), meta12: isNaN(v) || v < 0 ? 0 : v }; window._objEd = false; salvarDados(); render();
 }
-Object.assign(window, { jtAbrir, jtFechar, jtSalvar, jtAuto, plAbrir, plFechar, plSalvar, plComoPagar, objEditar, objFechar, objSalvar });
+Object.assign(window, { jtAbrir, jtFechar, jtSalvar, jtAuto, plAbrir, plFechar, plSalvar, plComoPagar, plSetForma, plSetCartao, plCorrigirDatas, plSemana, objEditar, objFechar, objSalvar });
 // ===== Atualização automática =====
-const APP_VER = "2026-12-15-107";
+const APP_VER = "2026-12-15-108";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
