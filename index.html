@@ -2484,7 +2484,7 @@ function montarCartoes() {
 }
 
 function offsetFatura(data, vira) {
-  return vira > 0 && Number((data || "").slice(8, 10)) > vira ? 1 : 0;
+  return vira > 0 && Number((data || "").slice(8, 10)) >= vira ? 1 : 0;
 }
 
 function fmtMes(chave) {
@@ -2524,7 +2524,7 @@ function atualizarCredito() {
     const data = document.getElementById("gastoData").value || hojeISO();
     const f = faturaDe(data, vira, venc);
     let t = vira ? "" : "Informe o dia que o cartão vira para calcular a fatura certa. ";
-    t += "Fatura de " + fmtMes(f.mes) + (venc ? " (vence dia " + venc + ")" : "") + (f.off ? " · compra depois da virada" : "");
+    t += "Fatura de " + fmtMes(f.mes) + (venc ? " (vence dia " + venc + ")" : "") + (f.off ? " · compra no dia da virada ou depois" : "");
     if (n > 1) t += " · última parcela em " + fmtMes(somaMes(f.mes, n - 1));
     info.textContent = t + ".";
   }
@@ -4874,7 +4874,7 @@ function plFatVenc(n) {
   const c = (db.cartoes || {})[n] || {};
   if (!(c.vira > 0 && c.venc > 0)) return "";
   const p2 = x => String(x).padStart(2, "0");
-  const f1 = faturaDe(mesAtual + "-" + p2(c.vira), c.vira, c.venc).mes;
+  const f1 = faturaDe(mesAtual + "-" + p2(c.vira > 1 ? c.vira - 1 : 1), c.vira, c.venc).mes;
   return p2(c.venc) + "/" + f1.slice(5, 7);
 }
 function plEditorHtml(k, v) {
@@ -4945,7 +4945,7 @@ function objSalvar() {
 }
 Object.assign(window, { jtAbrir, jtFechar, jtSalvar, jtAuto, plAbrir, plFechar, plSalvar, plComoPagar, plSetForma, plSetCartao, plCorrigirDatas, plSemana, objEditar, objFechar, objSalvar });
 // ===== Atualização automática =====
-const APP_VER = "2026-12-15-109";
+const APP_VER = "2026-12-15-110";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
@@ -5177,10 +5177,12 @@ function orcPagFatura(n) {
   const c = (db.cartoes || {})[n] || {};
   if (!(c.vira > 0 && c.venc > 0)) return "";
   const p2 = x => String(x).padStart(2, "0");
-  const f1 = faturaDe(mesAtual + "-" + p2(c.vira), c.vira, c.venc).mes;
+  const d1 = c.vira > 1 ? c.vira - 1 : 1;
+  const f1 = faturaDe(mesAtual + "-" + p2(d1), c.vira, c.venc).mes;
   const f2 = somaMes(f1, 1);
   const dm = (m, d) => p2(d) + "/" + m.slice(5, 7);
-  return `Compras de 1 a ${p2(c.vira)}/${mesAtual.slice(5, 7)} caem na fatura que vence ${dm(f1, c.venc)}. Depois do dia ${c.vira}, vence ${dm(f2, c.venc)}.`;
+  if (c.vira === 1) return `Todas as compras de ${mesAtual.slice(5, 7)} caem na fatura que vence ${dm(f1, c.venc)}.`;
+  return `Compras de 1 a ${p2(d1)}/${mesAtual.slice(5, 7)} caem na fatura que vence ${dm(f1, c.venc)}. Do dia ${c.vira} em diante (o cartão já virou), vence ${dm(f2, c.venc)}.`;
 }
 function htmlOrcPag(k) {
   const info = db.meses[mesAtual]; if (!info) return "";
