@@ -514,10 +514,10 @@
     <div id="tabContas" class="hidden">
     <div class="card">
       <h2>Adicionar cartão / conta</h2>
-      <div class="row"><select id="ctTipo"><option value="credito">💳 Cartão de crédito (limite)</option><option value="debito">🏧 Débito (saldo do mês)</option><option value="pix">⚡ Pix (saldo do mês)</option></select></div>
+      <div class="row"><select id="ctTipo"><option value="credito">💳 Cartão de crédito (limite)</option><option value="debpix">🏧⚡ Débito + Pix (mesma conta, saldo único)</option><option value="debito">🏧 Só débito (saldo do mês)</option><option value="pix">⚡ Só Pix (saldo do mês)</option></select></div>
       <div class="row"><input type="text" id="ctNome" list="ctLista" placeholder="Nome (ex: Nubank)"><datalist id="ctLista"></datalist><input type="number" step="0.01" id="ctValor" placeholder="Limite / saldo" style="max-width:140px"></div>
       <button onclick="addConta()">+ Adicionar</button>
-      <p style="font-size:.84rem;color:#475569;margin:10px 0 0">Depois escolha o cartão ao lançar um gasto: o limite ou saldo disponível diminui sozinho. Débito e Pix: informe o saldo de cada mês.</p>
+      <p style="font-size:.84rem;color:#475569;margin:10px 0 0">Depois escolha o cartão ao lançar um gasto: o limite ou saldo disponível diminui sozinho. Débito e Pix: informe o saldo de cada mês. Usa o mesmo banco para débito e Pix? Escolha <b>Débito + Pix</b>: o saldo é um só.</p>
     </div>
     <div id="listaContas"></div>
   </div>
@@ -1348,9 +1348,20 @@ function setAj(c, v) {
   if (c.tipo === "credito") { if (v) c.ajuste = v; else delete c.ajuste; }
   else { c.ajustes = c.ajustes || {}; if (v) c.ajustes[mesAtual] = v; else delete c.ajustes[mesAtual]; }
 }
+function contasDebPix() { return (db.contas || []).filter(c => c.tipo === "debito" && c.pix); }
+function gastosDaConta(c) {
+  const gs = (db.meses[mesAtual] || {}).gastos || [], cb = contasDebPix(), nomesCb = cb.map(x => x.nome);
+  const temPixSolo = (db.contas || []).some(x => x.tipo === "pix");
+  if (c.tipo === "pix") return gs.filter(x => x.forma === "pix" && !(x.cartao && nomesCb.includes(x.cartao)));
+  return gs.filter(x => {
+    if (x.forma === "debito") return x.cartao === c.nome;
+    if (c.pix && x.forma === "pix") return x.cartao === c.nome || (!x.cartao && !temPixSolo && cb[0] && cb[0].id === c.id);
+    return false;
+  });
+}
 function itensConta(c) {
   if (c.tipo === "credito") return itensCredito(c).sort((a, b) => a.mes < b.mes ? -1 : a.mes > b.mes ? 1 : 0).map(o => ({ nome: o.nome, info: "fatura " + fmtMes(o.mes) + " · " + o.motivo, valor: o.valor }));
-  return ((db.meses[mesAtual] || {}).gastos || []).filter(x => x.forma === c.tipo && (c.tipo === "pix" || x.cartao === c.nome)).map(x => ({ nome: x.desc, info: x.data ? x.data.slice(8, 10) + "/" + x.data.slice(5, 7) : "", valor: Number(x.valor || 0) }));
+  return gastosDaConta(c).map(x => ({ nome: x.desc, info: x.data ? x.data.slice(8, 10) + "/" + x.data.slice(5, 7) : "", valor: Number(x.valor || 0) }));
 }
 function contaDisp(c) {
   const todos = Object.values(db.meses);
@@ -1358,16 +1369,17 @@ function contaDisp(c) {
     return { total: Number(c.limite || 0), usado: usadoCredito(c) };
   }
   const tot = Number(((db.saldos || {})[mesAtual] || {})[c.id] || 0);
-  const g = (db.meses[mesAtual].gastos || []).filter(x => x.forma === c.tipo && (c.tipo === "pix" || x.cartao === c.nome));
+  const g = gastosDaConta(c);
   return { total: tot, usado: g.reduce((a, x) => a + Number(x.valor || 0), 0) + getAj(c) };
 }
 function addConta() {
-  const tipo = document.getElementById("ctTipo").value;
+  let tipo = document.getElementById("ctTipo").value;
+  const ehDP = tipo === "debpix"; if (ehDP) tipo = "debito";
   const nome = document.getElementById("ctNome").value.trim() || (tipo === "pix" ? "Pix" : "Cartão");
   const v = parseFloat(document.getElementById("ctValor").value) || 0;
   db.contas = db.contas || []; db.saldos = db.saldos || {};
   const id = "c" + Date.now();
-  db.contas.push({ id, tipo, nome, limite: tipo === "credito" ? v : 0 });
+  const nova = { id, tipo, nome, limite: tipo === "credito" ? v : 0 }; if (ehDP) nova.pix = true; db.contas.push(nova);
   if (tipo !== "credito") { (db.saldos[mesAtual] = db.saldos[mesAtual] || {})[id] = v; }
   document.getElementById("ctNome").value = ""; document.getElementById("ctValor").value = "";
   salvarDados(); montarCartoes(); render();
@@ -1426,11 +1438,11 @@ function renderContas() {
     const d = contaDisp(c), disp = d.total - d.usado, pct = d.total > 0 ? Math.min(100, d.usado / d.total * 100) : 0;
     const cor = c.tipo === "credito" ? corCartao(c.nome) : cores[c.tipo];
     return `<div class="card" style="background:${cor};color:#fff">
-      <div style="display:flex;justify-content:space-between;align-items:center"><b>${seloMarca(c.nome)}${ic[c.tipo]} ${esc(c.nome)} · ${nm[c.tipo]}</b><button class="danger" onclick="remConta('${c.id}')">X</button></div>
+      <div style="display:flex;justify-content:space-between;align-items:center"><b>${seloMarca(c.nome)}${c.pix ? "🏧⚡" : ic[c.tipo]} ${esc(c.nome)} · ${c.pix ? "Débito + Pix" : nm[c.tipo]}</b><button class="danger" onclick="remConta('${c.id}')">X</button></div>
       <div style="opacity:.9;margin-top:8px;font-size:.85rem">${c.tipo === "credito" ? "Limite disponível" : "Disponível em " + fmtMes(mesAtual)}</div>
       <div style="font-size:1.7rem;font-weight:800">${brl(disp)}</div>
       <div class="bar" style="background:rgba(0,0,0,.25);margin:8px 0"><div style="width:${pct}%;background:#fff"></div></div>
-      <small>Usado ${brl(d.usado)} de ${brl(d.total)}</small>
+      <small>Usado ${brl(d.usado)} de ${brl(d.total)}</small>${c.pix ? (() => { const g = gastosDaConta(c), sm = f => g.filter(x => x.forma === f).reduce((a, x) => a + Number(x.valor || 0), 0); return `<div style="margin-top:6px;font-size:.8rem">🏧 Débito ${brl(sm("debito"))} · ⚡ Pix ${brl(sm("pix"))}</div>`; })() : ""}
       <label style="color:#fff;margin-top:8px">${c.tipo === "credito" ? "Limite total (R$)" : "Saldo de " + fmtMes(mesAtual) + " (R$)"}</label>
       <input type="number" step="0.01" value="${d.total}" onchange="setConta('${c.id}', this.value)">${htmlConferir(c)}</div>`;
   }).join("") : '<p style="color:#64748b;font-size:.9rem">Nenhum cartão ou conta cadastrado ainda.</p>';
@@ -1439,7 +1451,11 @@ function infoLimite() {
   const el = document.getElementById("infoLimite"); if (!el) return;
   const forma = document.getElementById("gastoForma").value;
   let c = null;
-  if (forma === "pix") c = (db.contas || []).find(x => x.tipo === "pix");
+  if (forma === "pix") {
+    const cb = contasDebPix();
+    if (cb.length === 1) c = cb[0]; else if (cb.length > 1) c = cb.find(x => x.nome === cartaoEscolhido());
+    if (!c && !cb.length) c = (db.contas || []).find(x => x.tipo === "pix");
+  }
   else { const n = cartaoEscolhido(); c = (db.contas || []).find(x => x.tipo === forma && x.nome === n); }
   if (!c) { el.classList.add("hidden"); return; }
   const d = contaDisp(c);
@@ -2453,6 +2469,7 @@ function montarChipsCartao() {
   const box = document.getElementById("gastoCartaoChips"); if (!box) return;
   const atual = document.getElementById("gastoCartao").value;
   const chip = (v, nome, logo) => `<span class="cchip${atual === v ? " on" : ""}" onclick="escolherCartaoChip(this.dataset.v)" data-v="${esc(v)}">${logo}${esc(nome)}</span>`;
+  if (document.getElementById("gastoForma").value === "pix") { box.innerHTML = contasDebPix().map(c => chip(c.nome, c.nome, seloMarca(c.nome))).join(""); return; }
   box.innerHTML = nomesCartoes().map(n => chip(n, n, seloMarca(n))).join("") + chip("__outro__", "Outro", '<span style="font-size:1.1rem">➕</span>');
 }
 function escolherCartaoChip(v) {
@@ -2520,7 +2537,7 @@ function atualizarCredito() {
   logoCartaoGasto();
   const forma = document.getElementById("gastoForma").value;
   const cred = forma === "credito";
-  document.getElementById("boxCartao").classList.toggle("hidden", !(cred || forma === "debito"));
+  document.getElementById("boxCartao").classList.toggle("hidden", !(cred || forma === "debito" || (forma === "pix" && contasDebPix().length > 1)));
   document.getElementById("boxCredito").classList.toggle("hidden", !cred);
   const parc = cred && document.getElementById("gastoTipo").value === "parcelado";
   document.getElementById("gastoParcelas").classList.toggle("hidden", !parc);
@@ -2565,7 +2582,8 @@ function addGasto() {
   const forma = document.getElementById("gastoForma").value;
   const data = document.getElementById("gastoData").value || hojeISO();
   const cred = forma === "credito";
-  const cartao = (cred || forma === "debito") ? cartaoEscolhido() : "";
+  let cartao = (cred || forma === "debito") ? cartaoEscolhido() : "";
+  if (forma === "pix") { const cb = contasDebPix(); if (cb.length === 1) cartao = cb[0].nome; else if (cb.length > 1) { cartao = cartaoEscolhido(); if (!cb.some(x => x.nome === cartao)) { aviso("Escolha de qual conta saiu o Pix."); return; } } }
   if (cred && !cartao) { aviso("Escolha o cartão de crédito."); return; }
 
   if (!cred) {
@@ -4848,7 +4866,7 @@ function atualizarDetSaidas() {
   const objEd = window._objEd ? `<div class="pn"><label style="font-size:.85rem;font-weight:700;color:#475569">Quanto quero juntar em 12 meses (R$)<input type="number" step="0.01" inputmode="decimal" id="objVal" value="${obj || ""}"></label><div class="ch"><button onclick="objSalvar()">Salvar</button><button class="sec" onclick="objFechar()">Cancelar</button></div></div>` : "";
   el.innerHTML = `<div class="tp">
     <h4 style="margin-top:6px">Dinheiro do mês</h4>
-    <div class="g2"><div class="t ty" style="position:relative"><button class="lp" style="position:absolute;right:8px;top:8px" onclick="jtAbrir()" title="Editar">✏️</button><small>Já tenho na conta</small><b>${brl(c.inicio)}</b><i>${legJt}${jtManual ? "" : " (automático)"}</i></div><div class="t tg" style="position:relative"><button class="lp" style="position:absolute;right:8px;top:8px" onclick="jtAbrir()" title="Editar">✏️</button><small>Salário</small><b>${brl(renda)}</b><i>o que entra neste mês</i></div></div>
+    <div class="g2"><div class="t ty" style="position:relative"><button class="lp" style="position:absolute;right:8px;top:8px" onclick="jtAbrir()" title="Editar">✏️</button><small style="padding-right:34px">Já tenho na conta</small><b>${brl(c.inicio)}</b><i>${legJt}${jtManual ? "" : " (automático)"}</i></div><div class="t tg" style="position:relative"><button class="lp" style="position:absolute;right:8px;top:8px" onclick="jtAbrir()" title="Editar">✏️</button><small style="padding-right:34px">Salário</small><b>${brl(renda)}</b><i>o que entra neste mês</i></div></div>
     <div class="tot"><span>Tenho para o mês<small>conta + salário</small></span><b>${brl(tenho)}</b></div>
     <button class="lk" onclick="jtAbrir()">✏️ Mudar salário e o que já tenho na conta</button>${ed}
     <h4>Contas e gastos</h4>
@@ -4955,7 +4973,7 @@ function objSalvar() {
 }
 Object.assign(window, { jtAbrir, jtFechar, jtSalvar, jtAuto, plAbrir, plFechar, plSalvar, plComoPagar, plSetForma, plSetCartao, plCorrigirDatas, plSemana, objEditar, objFechar, objSalvar });
 // ===== Atualização automática =====
-const APP_VER = "2026-12-15-112";
+const APP_VER = "2026-12-15-114";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
