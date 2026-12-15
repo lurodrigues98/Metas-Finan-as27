@@ -1978,7 +1978,7 @@ function render() {
       </div>
       ${arr.map(([g, i]) => `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 0;border-top:1px solid #f1f5f9">
         <span style="min-width:0;overflow-wrap:anywhere"><span style="font-size:.95rem;color:#1e293b">${esc(g.desc)}</span><small style="display:block;color:#64748b">${nomeCat(g.cat).replace(/^[^A-Za-z0-9\s]+\s*/, "")}${g.data ? " · " + fmtData(g.data) : ""}${g.valorTotal ? " · total " + brl(g.valorTotal) : ""}</small></span>
-        <span style="display:flex;gap:6px;align-items:center;flex:none"><strong class="v" style="font-size:.95rem">${brl(g.valor)}</strong>${g.grupo ? "" : `<button class="sec" style="width:auto;padding:5px 8px;font-size:.78rem" onclick="editarGasto('${mesAtual}', ${i})">✏️</button>`}<button class="danger" style="padding:5px 9px;font-size:.78rem" onclick="remGasto(${i})">X</button></span>
+        <span style="display:flex;gap:6px;align-items:center;flex:none"><strong class="v" style="font-size:.95rem">${brl(g.valor)}</strong>${`<button class="sec" style="width:auto;padding:5px 8px;font-size:.78rem" onclick="editarGasto('${mesAtual}', ${i})">✏️</button>`}<button class="danger" style="padding:5px 9px;font-size:.78rem" onclick="remGasto(${i})">X</button></span>
       </div>`).join("")}
     </div>`;
   }).join("");
@@ -2017,7 +2017,7 @@ function htmlGastosPorCategoria(lista) {
       </div>
       ${arr.map(([g, i]) => `<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 8px;padding:10px 0;border-top:1px solid #f1f5f9">
         <span style="min-width:0;flex:1 1 80px;overflow-wrap:anywhere"><span style="font-size:1.1rem;font-weight:600;color:#0f172a">${esc(g.desc)}</span><small style="display:block;color:#334155">${[g.sub ? nomeSub(g.cat, g.sub) : "", g.data ? fmtData(g.data) : "", g.forma ? nomeForma(g.forma) : ""].filter(Boolean).join(" · ")}${g.forma === "credito" && g.cartao ? ' <span style="display:inline-block;background:#f3e8ff;color:#6b21a8;border-radius:99px;padding:1px 9px;font-size:.78rem;font-weight:800;margin-left:2px">' + esc(g.cartao) + '</span>' : ""}</small></span>
-        <span style="display:flex;gap:6px;align-items:center;margin-left:auto"><strong class="v" style="font-size:1.1rem">${brl(g.valor)}</strong>${g.grupo ? "" : `<button class="sec" style="width:auto;padding:6px 9px;font-size:.9rem" onclick="editarGasto('${mesAtual}', ${i})">✏️</button>`}<button class="danger" style="padding:6px 10px;font-size:.9rem" onclick="remGasto(${i})">X</button></span>
+        <span style="display:flex;gap:6px;align-items:center;margin-left:auto"><strong class="v" style="font-size:1.1rem">${brl(g.valor)}</strong>${`<button class="sec" style="width:auto;padding:6px 9px;font-size:.9rem" onclick="editarGasto('${mesAtual}', ${i})">✏️</button>`}<button class="danger" style="padding:6px 10px;font-size:.9rem" onclick="remGasto(${i})">X</button></span>
       </div>`).join("")}
     </div>`;
   }).join("");
@@ -2972,7 +2972,7 @@ function renderCalendario(info) {
           <div>${seloMarca(g.desc, g.cartao) || iconeCat(g.cat, g.sub)}<span class="gt"><strong>${esc(g.desc)}</strong><small>${nomeCat(g.cat)}${g.sub ? " · " + nomeSub(g.cat, g.sub) : ""}${g.forma ? " · " + nomeForma(g.forma) + (g.cartao ? " " + badgeCartao(g.cartao) : "") : ""}${mes !== mesAtual ? " · fatura " + fmtMes(mes) : ""}</small></span></div>
           <div style="display:flex;gap:8px;align-items:center">
             <span class="v">${brl(g.valor)}</span>
-            ${g.grupo ? "" : `<button class="sec" style="width:auto;padding:6px 10px;font-size:.8rem" onclick="editarGasto('${mes}', ${i})">✏️</button>`}<button class="danger" onclick="remGastoEm('${mes}', ${i})">X</button>
+            ${`<button class="sec" style="width:auto;padding:6px 10px;font-size:.8rem" onclick="editarGasto('${mes}', ${i})">✏️</button>`}<button class="danger" onclick="remGastoEm('${mes}', ${i})">X</button>
           </div>
         </div>`).join("")
       : '<p style="color:#64748b;font-size:.88rem;margin:0">Nenhum gasto neste dia. A data do lançamento já está nele.</p>');
@@ -3700,6 +3700,12 @@ function editarGasto(mes, idx) {
   $("gastoValor").value = g.valor;
   $("gastoData").value = g.data || hojeISO();
   $("gastoForma").value = g.forma || "pix";
+  if (g.grupo) {
+    $("gastoDesc").value = String(g.desc || "").replace(/\s*\(\d+\/\d+\)\s*$/, "");
+    $("gastoValor").value = g.valorTotal || g.valor;
+    $("gastoTipo").value = g.totalParcelas > 1 ? "parcelado" : "avista";
+    if (g.totalParcelas > 1) $("gastoParcelas").value = g.totalParcelas;
+  }
   atualizarCredito();
   if (g.cartao) { $("gastoCartao").value = g.cartao; onCartaoChange(); }
   escolherCat(g.cat);
@@ -3720,10 +3726,29 @@ addGasto = function () {
   const e = _edit, arr = db.meses[e.mes].gastos, i = arr.indexOf(e.g);
   if (i < 0) { _edit = null; editUi(); return _addGasto0(); }
   arr.splice(i, 1);
+  // compra no crédito: tira as parcelas antigas da fatura (guardando o que já estava pago) e recria
+  const tiradas = [], pagos = {};
+  if (e.g.grupo) {
+    Object.keys(db.meses).forEach(mk => {
+      db.meses[mk].fixos = db.meses[mk].fixos.filter(f => {
+        if (f.parcela && f.parcela.grupo === e.g.grupo) { tiradas.push([mk, f]); if (f.pago) pagos[f.parcela.n] = f.formaPag || ""; return false; }
+        return true;
+      });
+    });
+  }
   const n0 = db.meses[mesAtual].gastos.length;
   _addGasto0();
-  if (db.meses[mesAtual].gastos.length > n0) { _edit = null; editUi(); aviso("Gasto atualizado."); }
-  else arr.splice(i, 0, e.g);
+  if (db.meses[mesAtual].gastos.length > n0) {
+    if (e.g.grupo) {
+      const novo = db.meses[mesAtual].gastos[db.meses[mesAtual].gastos.length - 1];
+      if (novo && novo.grupo) Object.values(db.meses).forEach(m => m.fixos.forEach(f => { if (f.parcela && f.parcela.grupo === novo.grupo && pagos[f.parcela.n] !== undefined) { f.pago = true; if (pagos[f.parcela.n]) f.formaPag = pagos[f.parcela.n]; } }));
+      salvarDados(); render();
+    }
+    _edit = null; editUi(); aviso("Gasto atualizado.");
+  } else {
+    arr.splice(i, 0, e.g);
+    tiradas.forEach(([mk, f]) => db.meses[mk].fixos.push(f));
+  }
 };
 
 // ---- Esconder valores ----
@@ -4664,7 +4689,7 @@ Object.assign(window, { addVenda, pagarVenda, remVenda, registrarVenda });
 })();
 
 // ===== Atualização automática =====
-const APP_VER = "2026-12-14-101";
+const APP_VER = "2026-12-14-102";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
