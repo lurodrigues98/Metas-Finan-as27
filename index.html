@@ -152,6 +152,19 @@
   .cchip{font-size:1.08rem;padding:6px 16px 6px 7px;gap:8px;line-height:1.1}
   .cchip .logo{width:34px;height:34px;font-size:.8rem}
   .ctb .logo{width:40px;height:40px;font-size:.9rem}
+
+.mes-grid.g3 .stat strong{white-space:nowrap;font-size:1rem}
+.mes-grid .stat i.cap{display:block;font-style:normal;font-size:.76rem;color:#475569;margin-top:4px;line-height:1.25;font-weight:400}
+#orcInputs{grid-template-columns:1fr !important;gap:14px}
+.opg{margin-top:8px;display:grid;gap:6px}
+.opg .lin{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:.92rem;color:#475569}
+.opg .pl{border-radius:99px;padding:6px 12px;font-weight:700;font-size:.9rem;cursor:pointer;border:0;width:auto}
+.opg .pl.px{background:#dcfce7;color:#15803d}.opg .pl.cr{background:#ede9fe;color:#6d28d9}.opg .pl.br{background:#f1f5f9;color:#64748b;border:1px dashed #94a3b8}
+.opg .lp{background:#e2e8f0;color:#0f172a;border-radius:8px;padding:5px 9px;font-size:.85rem;cursor:pointer;border:0;width:auto}
+.opg .nt{font-size:.82rem;color:#64748b;line-height:1.35}
+.opg .pn{padding:12px;border-radius:12px;background:#f8fafc;border:1px solid #cbd5e1;display:grid;gap:8px}
+.opg .ch{display:flex;gap:6px;flex-wrap:wrap}
+.opg .ch button{width:auto;padding:8px 12px;font-size:.9rem}
 </style>
 </head>
 <body>
@@ -709,6 +722,7 @@ const firestore = getFirestore(app);
 
 let currentUser = null;
 let pagandoIdx = null;
+let orcPagAberto = null, orcPagCartao = null;
 let adiandoIdx = null, adiandoMes = null, adiarSel = "", adiarDia = 5, adiarJuros = "", adiarManual = false;
 let pagandoFat = null, pagandoFatMes = "", fatSel = {}, fatFormaSel = "";
 let pagandoMes = "";
@@ -1417,7 +1431,7 @@ function orcExtra() {
   });
 }
 const _render0 = render;
-render = function () { _render0(); renderContas(); orcExtra(); infoLimite(); alertaVenc(); alertaFech(); };
+render = function () { _render0(); renderContas(); orcExtra(); orcPagRender(); infoLimite(); alertaVenc(); alertaFech(); };
 Object.assign(window, { setVisaoGastos, mesAnterior, excluirMes, irMes, abrirMenuMes, removerMesMenu, mesMaisToggle: () => {}, addConta, setConta, remConta, orcExtra, conferirBanco, ajustarBanco, limparAjusteBanco, _confAbertos });
 
 
@@ -1917,12 +1931,13 @@ function render() {
   document.getElementById("lblSaldoBase").textContent = brl(db.saldo);
   document.getElementById("lblReserva").textContent = brl(db.reserva);
   document.getElementById("lblRenda").textContent = brl(info.renda);
-  document.getElementById("lblSaidas").textContent = brl(calc.fixos + calc.custoVariavel);
+  document.getElementById("lblSaidas").textContent = brl(calc.fixos);
   document.getElementById("lblMeta").textContent = brl(info.meta);
 
   const elFluxo = document.getElementById("lblFluxoMes");
-  elFluxo.textContent = brl(calc.fluxo);
-  elFluxo.className = calc.fluxo >= 0 ? "pos" : "neg";
+  const sobraContas = Number(info.renda || 0) - calc.fixos;
+  elFluxo.textContent = brl(sobraContas);
+  elFluxo.className = sobraContas >= 0 ? "pos" : "neg";
 
   const elAcum = document.getElementById("lblSaldoAcum");
   elAcum.textContent = brl(calc.saldo);
@@ -2490,6 +2505,7 @@ function garantirMes(chave, base) {
       renda: base.renda,
       fixos: base.fixos.filter(f => !f.parcela && !f.recGrupo && !f.unico).map(f => { const c = { ...f, pago: false }; delete c.formaPag; delete c.adiada; return c; }),
       orc: JSON.parse(JSON.stringify(base.orc)),
+      orcPag: JSON.parse(JSON.stringify(base.orcPag || {})),
       gastos: [],
       meta: base.meta
     };
@@ -3000,7 +3016,7 @@ function escolherCat(k) {
 function montarCategorias() {
   montarChips();
   montarCartoes();
-  document.getElementById("orcInputs").innerHTML = Object.entries(CATS).map(([k, n]) => `<div><label>${dotCat(k)}${n}</label><input type="number" step="0.01" id="orc_${k}" oninput="orcExtra()" onchange="salvarOrc()"><small id="orcsem_${k}" style="color:#64748b"></small></div>`).join("");
+  document.getElementById("orcInputs").innerHTML = Object.entries(CATS).map(([k, n]) => `<div><label>${dotCat(k)}${n}</label><input type="number" step="0.01" id="orc_${k}" oninput="orcExtra()" onchange="salvarOrc()"><small id="orcsem_${k}" style="color:#64748b"></small><div id="orcpag_${k}"></div></div>`).join("");
 }
 
 function salvarOrc() {
@@ -3208,6 +3224,7 @@ function novoMes() {
     renda: atual.renda,
     fixos: JSON.parse(JSON.stringify(atual.fixos)).filter(f => !f.parcela && !f.recGrupo && !f.unico).map(f => { const c = { ...f, pago: false }; delete c.formaPag; delete c.adiada; return c; }),
     orc: JSON.parse(JSON.stringify(atual.orc)),
+    orcPag: JSON.parse(JSON.stringify(atual.orcPag || {})),
     gastos: [],
     meta: atual.meta
   };
@@ -4672,13 +4689,15 @@ Object.assign(window, { addVenda, pagarVenda, remVenda, registrarVenda });
   const oc = document.createElement("div"); oc.style.display = "none";
   const g = document.createElement("div"); g.className = "mes-grid g3";
   const g2 = document.createElement("div"); g2.className = "mes-grid"; g2.style.marginTop = "8px"; g2.hidden = true;
-  const def = [["lblRenda", "Renda", "cg", 0], ["lblSaidas", "Saídas", "cr", 0], ["lblFluxoMes", "Sobra", "cg", 0], ["lblMeta", "Meta do mês", "cb", 1], ["lblReserva", "Reserva", "cy", 1], ["lblSaldoAcum", "Saldo até aqui", "cg", 1], ["lblSaldoBase", "Saldo inicial", "cn", 1]];
-  def.forEach(([id, nome, cl, ex]) => { const s = E(id); s.querySelector("small").textContent = nome; s.classList.add(cl); s.id = "st_" + id; (ex ? g2 : g).appendChild(s); });
+  const CAPT = { lblRenda: "o que entra neste mês", lblSaidas: "tudo que vence neste mês", lblFluxoMes: "salário − contas fixas" };
+  const def = [["lblRenda", "Seu salário", "cg", 0], ["lblSaidas", "Contas fixas", "cb", 0], ["lblFluxoMes", "Sobra", "cg", 0], ["lblMeta", "Meta do mês", "cb", 1], ["lblReserva", "Reserva", "cy", 1], ["lblSaldoAcum", "Saldo até aqui", "cg", 1], ["lblSaldoBase", "Saldo inicial", "cn", 1]];
+  def.forEach(([id, nome, cl, ex]) => { const s = E(id); s.querySelector("small").textContent = nome; s.classList.add(cl); s.id = "st_" + id; const cp = CAPT[id]; if (cp) { const i = document.createElement("i"); i.className = "cap"; i.textContent = cp; s.appendChild(i); } (ex ? g2 : g).appendChild(s); });
   [...card.children].forEach(c => c.remove());
   oc.appendChild(sel);
   const mais = document.createElement("button"); mais.className = "mes-mais"; mais.textContent = "Ver todos os números ▾";
   mais.onclick = () => { g2.hidden = !g2.hidden; mais.textContent = g2.hidden ? "Ver todos os números ▾" : "Mostrar menos ▴"; };
-  card.appendChild(oc); card.appendChild(g); card.appendChild(mais); card.appendChild(g2);
+  const det = document.createElement("div"); det.id = "saidasDet";
+  card.appendChild(oc); card.appendChild(g); card.appendChild(det); card.appendChild(mais); card.appendChild(g2);
   const bar = document.createElement("div"); bar.className = "mesbar";
   bar.innerHTML = '<button class="mb" id="mbPrev" onclick="irMes(-1)" aria-label="Mês anterior">‹</button><div class="mt" id="mbTit"></div><button class="mb" id="mbNext" onclick="irMes(1)" aria-label="Próximo mês">›</button><button class="mb mbd" id="mbDots" onclick="abrirMenuMes(event)" aria-label="Mais opções">⋯</button><div class="mbmenu" id="mbMenu" hidden><button onclick="removerMesMenu()">✕ Remover este mês</button></div>';
   card.parentNode.insertBefore(bar, card);
@@ -4686,13 +4705,33 @@ Object.assign(window, { addVenda, pagarVenda, remVenda, registrarVenda });
   render = function () {
     _r6();
     atualizarBarraMes();
+    atualizarDetSaidas();
     [["lblFluxoMes", "cg"], ["lblSaldoAcum", "cg"]].forEach(([id]) => { const st = document.getElementById("st_" + id), neg = document.getElementById(id).classList.contains("neg"); st.classList.toggle("cg", !neg); st.classList.toggle("cr", neg); });
   };
   render();
 })();
 
+function atualizarDetSaidas() {
+  const el = document.getElementById("saidasDet"); if (!el || !db.meses[mesAtual]) return;
+  const c = calcularAcumuladoAte(mesAtual), info = db.meses[mesAtual];
+  const meta = metaRestante(info);
+  const sobra = Number(info.renda || 0) - c.fixos;
+  const adiadas = (info.fixos || []).filter(f => f.adiada).reduce((x, f) => x + Number(f.valor || 0), 0);
+  const real = c.gastosTotal > c.orcTotal;
+  const cor = n => n < 0 ? "#dc2626" : "#15803d";
+  const L = (a, b, nota, cl) => `<div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><span>${a}${nota ? `<small style="display:block;font-size:.8rem;color:#64748b;font-weight:400">${nota}</small>` : ""}</span><strong style="white-space:nowrap;${cl ? "color:" + cl : ""}">${b}</strong></div>`;
+  el.innerHTML = `<div style="margin-top:12px;font-weight:700;font-size:.92rem;color:#334155">Do que sobrou, você planejou gastar:</div>
+  <div style="margin-top:8px;padding:12px 14px;border-radius:14px;background:#fffbeb;border:1px solid #fcd34d;display:grid;gap:8px;color:#1e293b;font-size:1rem">
+    ${L("Sobra das contas", brl(sobra), "", cor(sobra))}
+    ${L(real ? "− Gastos do dia a dia" : "− Gastos planejados", brl(c.custoVariavel), real ? "você já gastou mais que o planejado (" + brl(c.orcTotal) + "), então vale o gasto real" : "o que você ainda vai gastar neste mês (mercado, Uber, lazer...)")}
+    ${meta > 0 ? L("− Meta ainda a guardar", brl(meta), "falta guardar da meta deste mês") : ""}
+    <div style="border-top:2px solid #0f172a;padding-top:8px">${L("<b>= Livre depois do planejado</b>", brl(c.fluxo), "", cor(c.fluxo))}</div>
+  </div>
+  <small style="display:block;margin-top:8px;color:#64748b">Os gastos planejados ainda não saíram do bolso. Por isso ficam separados da Sobra.</small>
+  ${adiadas > 0 ? `<small style="display:block;margin-top:4px;color:#b45309">Não entram: ${brl(adiadas)} de contas adiadas para outro mês.</small>` : ""}`;
+}
 // ===== Atualização automática =====
-const APP_VER = "2026-12-15-103";
+const APP_VER = "2026-12-15-104";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
@@ -4774,23 +4813,34 @@ function htmlPainelAdiar(f, i) {
   const linhas = cands.map(m => ({ m, sem: folgaDe(m, f) })).map(r => ({ ...r, com: r.sem - v.total }));
   const best = linhas.reduce((a, b) => b.com > a.com ? b : a, linhas[0]);
   const cor = n => n < 0 ? "#dc2626" : "#15803d";
-  const chips = cands.map(m => `<button class="${m === adiarSel ? "" : "sec"}" style="flex:1;width:auto;padding:10px 8px;font-size:.95rem" onclick="adiarEscolher('${m}')">${fmtMes(m)}${m === best.m ? " ⭐" : ""}</button>`).join("");
-  const tab = linhas.map(r => `<tr style="${r.m === adiarSel ? "background:#fffbeb;font-weight:800" : ""}"><td style="padding:6px 4px">${fmtMes(r.m)}${r.m === best.m ? " ⭐" : ""}</td><td style="padding:6px 4px;text-align:right;color:${cor(r.sem)}">${brl(r.sem)}</td><td style="padding:6px 4px;text-align:right;color:${cor(r.com)}">${brl(r.com)}</td></tr>`).join("");
+  const NM = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+  const nomeM = m => NM[Number(m.slice(5, 7)) - 1] + " " + m.slice(0, 4);
+  const cards = linhas.map(r => {
+    const sel = r.m === adiarSel, ok = r.com >= 0;
+    return `<div onclick="adiarEscolher('${r.m}')" style="cursor:pointer;padding:12px;border-radius:12px;background:#fff;border:2px solid ${sel ? "#4f46e5" : "#e2e8f0"};display:grid;gap:6px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><strong style="font-size:1.05rem">${sel ? "● " : "○ "}${nomeM(r.m)}</strong>${r.m === best.m ? '<span style="font-size:.8rem;font-weight:800;color:#b45309;background:#fef3c7;border-radius:99px;padding:3px 9px">⭐ Melhor mês</span>' : ""}</div>
+        <div style="display:flex;justify-content:space-between;font-size:.95rem;color:#475569"><span>Sobra do mês hoje</span><strong style="white-space:nowrap">${brl(r.sem)}</strong></div>
+        <div style="display:flex;justify-content:space-between;font-size:.95rem;color:#475569"><span>Depois de pagar a atrasada</span><strong style="white-space:nowrap;color:${ok ? "#15803d" : "#dc2626"}">${brl(r.com)}</strong></div>
+        <div style="font-size:.88rem;font-weight:700;color:${ok ? "#15803d" : "#dc2626"}">${ok ? "✓ Cabe neste mês" : "⚠ Faltam " + brl(-r.com) + " neste mês"}</div>
+      </div>`;
+  }).join("");
   return `
     <div style="margin:4px 0 14px;padding:14px;border-radius:14px;background:#fffbeb;border:1px solid #fcd34d;display:grid;gap:10px;color:#1e293b">
       <strong style="font-size:1.05rem">${mover ? "Em qual mês pagar a atrasada?" : "Adiar " + esc(f.nome) + " · em qual mês você paga?"}</strong>
-      <div style="display:flex;gap:6px">${chips}</div>
+      <small style="color:#475569;font-weight:700">Toque no mês em que você vai pagar:</small>
+      <div style="display:grid;gap:8px">${cards}</div>
+      <div style="padding:10px 12px;border-radius:10px;background:#fff;border:1px dashed #cbd5e1;font-size:.88rem;color:#475569;display:grid;gap:4px">
+        <span><strong>Sobra do mês hoje:</strong> quanto sobra de dinheiro naquele mês, sem a conta atrasada.</span>
+        <span><strong>Depois de pagar a atrasada:</strong> quanto sobra naquele mês se você pagar ela lá (${brl(v.total)}).</span>
+      </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <label style="flex:1;min-width:120px;font-size:.85rem;font-weight:700">Dia que pretende pagar<input type="number" min="1" max="31" inputmode="numeric" value="${adiarDia}" onchange="adiarSetDia(this.value)"></label>
         <label style="flex:1;min-width:120px;font-size:.85rem;font-weight:700">Juros e multa (R$)<input type="number" step="0.01" inputmode="decimal" value="${v.juros}" onchange="adiarSetJuros(this.value)"></label>
       </div>
       <small style="color:#64748b">Estimativa: multa 2% + juros de 1% ao mês (${brl(v.est)}). Se o banco informou outro valor, digite acima.</small>
       <div style="display:flex;justify-content:space-between;font-size:1.05rem"><span>Valor a pagar</span><strong>${brl(v.total)}</strong></div>
-      <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:.92rem">
-        <tr style="color:#64748b;font-size:.8rem;text-align:right"><th style="text-align:left;padding:4px">Mês</th><th style="padding:4px">Folga sem ela</th><th style="padding:4px">Folga pagando aqui</th></tr>${tab}
-      </table></div>
-      <div style="font-size:.92rem">⭐ <strong>${fmtMes(best.m)}</strong> é o mês com mais folga: sobraria ${brl(best.com)}.${linhas.every(r => r.com < 0) ? ' <span style="color:#dc2626;font-weight:700">Nenhum mês dos próximos fica positivo.</span>' : ""}</div>
-      <div style="display:flex;gap:8px"><button style="flex:1;width:auto;padding:12px" onclick="confirmarAdiar(${i})">${mover ? "Mover para " : "Adiar para "}${fmtMes(adiarSel)}</button><button class="sec" style="width:auto;padding:12px" onclick="abrirAdiar(${i})">Cancelar</button></div>
+      <div style="font-size:.92rem">⭐ <strong>${nomeM(best.m)}</strong> é o mês em que mais sobra dinheiro: ${brl(best.com)}.${linhas.every(r => r.com < 0) ? ' <span style="color:#dc2626;font-weight:700">Em nenhum dos próximos meses o dinheiro é suficiente.</span>' : ""}</div>
+      <div style="display:flex;gap:8px"><button style="flex:1;width:auto;padding:12px" onclick="confirmarAdiar(${i})">${mover ? "Mover para " : "Adiar para "}${nomeM(adiarSel)}</button><button class="sec" style="width:auto;padding:12px" onclick="abrirAdiar(${i})">Cancelar</button></div>
     </div>`;
 }
 function htmlItemAdiada(f, i) {
@@ -4846,6 +4896,89 @@ function voltarAdiada(i) {
   aviso("Conta de volta em " + fmtMes(mesAtual) + ".");
 }
 Object.assign(window, { abrirAdiar, adiarEscolher, adiarSetDia, adiarSetJuros, confirmarAdiar, voltarAdiada });
+
+// ===== Como pretendo pagar (orçamento planejado) v104 =====
+function orcPagGet(k) { return ((db.meses[mesAtual] || {}).orcPag || {})[k] || null; }
+function orcPagSet(k, v) {
+  const m = db.meses[mesAtual]; m.orcPag = m.orcPag || {};
+  if (v) m.orcPag[k] = v; else delete m.orcPag[k];
+  salvarDados();
+}
+function orcPagFatura(n) {
+  const c = (db.cartoes || {})[n] || {};
+  if (!(c.vira > 0 && c.venc > 0)) return "";
+  const p2 = x => String(x).padStart(2, "0");
+  const f1 = faturaDe(mesAtual + "-" + p2(c.vira), c.vira, c.venc).mes;
+  const f2 = somaMes(f1, 1);
+  const dm = (m, d) => p2(d) + "/" + m.slice(5, 7);
+  return `Compras de 1 a ${p2(c.vira)}/${mesAtual.slice(5, 7)} caem na fatura que vence ${dm(f1, c.venc)}. Depois do dia ${c.vira}, vence ${dm(f2, c.venc)}.`;
+}
+function htmlOrcPag(k) {
+  const info = db.meses[mesAtual]; if (!info) return "";
+  const orc = Number((info.orc || {})[k] || 0), pg = orcPagGet(k), aberto = orcPagAberto === k;
+  if (!(orc > 0) && !pg && !aberto) return "";
+  const gs = (info.gastos || []).filter(g => g.cat === k);
+  const tot = gs.reduce((x, g) => x + Number(g.valor || 0), 0);
+  const nomes = nomesCartoes();
+  let pill;
+  if (!pg) pill = `<button class="pl br" onclick="orcPagAbrir('${k}')">Escolher (opcional)</button>`;
+  else if (pg.forma === "credito") pill = `<button class="pl cr" onclick="orcPagAbrir('${k}')">💳 Crédito ${esc(pg.cartao || "")}</button>`;
+  else pill = `<button class="pl px" onclick="orcPagAbrir('${k}')">${pg.forma === "debito" ? "Débito" : "Pix"}</button>`;
+  const edit = pg ? `<button class="lp" onclick="orcPagAbrir('${k}')" title="Editar">✏️</button>` : "";
+  let gasto = "";
+  if (tot > 0) {
+    const falta = orc - tot;
+    gasto = `<div class="nt">Já gastou ${brl(tot)} · ${falta >= 0 ? "falta gastar " + brl(falta) : "passou " + brl(-falta) + " do planejado"}</div>`;
+  }
+  let nota = "";
+  if (pg && pg.forma === "credito") { const t = orcPagFatura(pg.cartao); nota = `<div class="nt">${t || "Informe o dia que o cartão vira e vence para calcular a fatura."}</div>`; }
+  else if (!pg && orc > 0) nota = `<div class="nt">Em branco: o app conta como dinheiro que sai da conta neste mês.</div>`;
+  let painel = "";
+  if (aberto) {
+    const formas = `<div class="ch"><button class="${pg && pg.forma === "pix" ? "" : "sec"}" onclick="orcPagForma('${k}','pix')">Pix</button><button class="${pg && pg.forma === "debito" ? "" : "sec"}" onclick="orcPagForma('${k}','debito')">Débito</button><button class="${pg && pg.forma === "credito" ? "" : "sec"}" onclick="orcPagForma('${k}','credito')">Crédito</button><button class="sec" onclick="orcPagForma('${k}','')">Deixar em branco</button></div>`;
+    let extra = "";
+    if (orcPagCartao === "__escolher__") {
+      extra = `<strong style="font-size:.92rem">Qual cartão?</strong><div class="ch">${nomes.map((n, i) => `<button class="sec" onclick="orcPagCartaoEsc('${k}',${i})">${esc(n)}</button>`).join("")}</div>`;
+    } else if (orcPagCartao) {
+      const c = (db.cartoes || {})[orcPagCartao] || {};
+      extra = `<strong style="font-size:.92rem">${esc(orcPagCartao)}: informe os dias do cartão</strong>
+        <div style="display:flex;gap:8px"><label style="flex:1;font-size:.85rem;font-weight:700;color:#475569">Dia que vira<input type="number" min="1" max="31" inputmode="numeric" id="opv_${k}" value="${c.vira || ""}"></label><label style="flex:1;font-size:.85rem;font-weight:700;color:#475569">Dia que vence<input type="number" min="1" max="31" inputmode="numeric" id="opc_${k}" value="${c.venc || ""}"></label></div>
+        <button style="width:auto;padding:10px" onclick="orcPagSalvarCartao('${k}')">Salvar cartão</button>`;
+    }
+    painel = `<div class="pn"><strong style="font-size:.95rem">Como você pretende pagar?</strong>${formas}${extra}<div class="nt">Pix e débito saem da sua conta neste mês. Crédito sai deste mês e vira fatura do cartão. Você pode deixar em branco.</div></div>`;
+  }
+  return `<div class="opg"><div class="lin"><span>Como pretendo pagar:</span><span style="display:inline-flex;gap:6px;align-items:center">${pill}${edit}</span></div>${gasto}${nota}${painel}</div>`;
+}
+function orcPagRender() {
+  Object.keys(CATS).forEach(k => { const el = document.getElementById("orcpag_" + k); if (el) el.innerHTML = htmlOrcPag(k); });
+  const gi = document.getElementById("orcInputs");
+  if (gi && !document.getElementById("orcPagDica")) {
+    const d = document.createElement("div"); d.id = "orcPagDica";
+    d.style.cssText = "background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:10px 12px;font-size:.9rem;color:#1e3a8a;line-height:1.4;margin-bottom:12px";
+    d.innerHTML = "💡 <b>Opcional.</b> Se você já sabe como vai pagar um gasto planejado, marque embaixo dele. Assim o app separa o que sai da sua conta do que vira fatura do cartão. Pode deixar tudo em branco.";
+    gi.parentNode.insertBefore(d, gi);
+  }
+}
+function orcPagAbrir(k) { orcPagAberto = orcPagAberto === k ? null : k; orcPagCartao = null; orcPagRender(); }
+function orcPagForma(k, forma) {
+  if (forma === "") { orcPagSet(k, null); orcPagAberto = null; orcPagCartao = null; render(); return; }
+  if (forma === "credito") { orcPagCartao = "__escolher__"; orcPagRender(); return; }
+  orcPagSet(k, { forma }); orcPagAberto = null; orcPagCartao = null; render();
+}
+function orcPagCartaoEsc(k, i) {
+  const n = nomesCartoes()[i], c = (db.cartoes || {})[n] || {};
+  if (c.vira > 0 && c.venc > 0) { orcPagSet(k, { forma: "credito", cartao: n }); orcPagAberto = null; orcPagCartao = null; render(); }
+  else { orcPagCartao = n; orcPagRender(); }
+}
+function orcPagSalvarCartao(k) {
+  const vira = parseInt(document.getElementById("opv_" + k).value), venc = parseInt(document.getElementById("opc_" + k).value);
+  if (!(vira >= 1 && vira <= 31) || !(venc >= 1 && venc <= 31)) { aviso("Informe o dia que vira e o dia que vence (1 a 31)."); return; }
+  db.cartoes = db.cartoes || {};
+  db.cartoes[orcPagCartao] = { ...(db.cartoes[orcPagCartao] || {}), vira, venc };
+  orcPagSet(k, { forma: "credito", cartao: orcPagCartao });
+  orcPagAberto = null; orcPagCartao = null; render();
+}
+Object.assign(window, { orcPagAbrir, orcPagForma, orcPagCartaoEsc, orcPagSalvarCartao });
 </script>
 </body>
 </html>
