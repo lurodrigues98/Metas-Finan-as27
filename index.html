@@ -2050,7 +2050,7 @@ ${compra ? `
       <div>${f.fin ? iconeFin(f) : f.guarda ? iconeGuarda(f) : (seloMarca(f.nome, f.cartao) || iconeTipo(tipoDoFixo(f)))}<span class="gt" style="${f.pago ? "text-decoration:line-through;color:#94a3b8" : ""}"><strong>${esc(f.nome)}</strong><span class="gm">${f.programa && CAIXA_PROG[f.programa] ? `<small>${progIco(f.programa)}${CAIXA_PROG[f.programa][1]}</small>` : ""}${f.guarda ? `<small>${esc((GUARD_DEST[f.guarda.dest] || GUARD_DEST.reserva)[1])}${f.guarda.inv && (db.invest || []).find(y => y.id === f.guarda.inv) ? " · 📈 " + esc((db.invest.find(y => y.id === f.guarda.inv)).nome) : ""}</small>` : ""}${selo}${venc}${rec}</span></span></div>
       <div style="display:flex;gap:8px;align-items:center">
         <strong class="v">${brl(f.valor)}</strong>
-        <button class="${f.pago ? "ok" : "sec"}" style="width:auto;padding:6px 10px;font-size:.8rem" onclick="togglePago(${i})">${f.guarda ? (f.pago ? "✓ Guardado" : "Não guardei") : f.pago ? "✓ Pago" + (f.formaPag ? " · " + FORMAS_PAG[f.formaPag] : "") : (picking ? "Cancelar" : "Não pago")}</button>
+        <button class="${f.pago ? "ok" : picking ? "sec" : ""}" style="width:auto;padding:8px 14px;font-size:.9rem" onclick="togglePago(${i})">${f.guarda ? (f.pago ? "✓ Guardado" : "Não guardei") : f.pago ? "✓ Pago" + (f.formaPag ? " · " + FORMAS_PAG[f.formaPag] : "") : (picking ? "Cancelar" : "Pagar")}</button>
         <button class="sec" style="width:auto;padding:6px 9px;font-size:.8rem" onclick="abrirEdFixo(${i})" title="Editar">✏️</button>
         <button class="danger" onclick="remFixo(${i})">X</button>
       </div>
@@ -4645,7 +4645,7 @@ Object.assign(window, { addVenda, pagarVenda, remVenda, registrarVenda });
 })();
 
 // ===== Atualização automática =====
-const APP_VER = "2026-12-14-98";
+const APP_VER = "2026-12-14-99";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
