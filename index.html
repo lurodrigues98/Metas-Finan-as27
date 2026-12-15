@@ -127,6 +127,27 @@
   .mes-grid .cb{background:#e0e7ff;border-color:#c7d2fe;color:#312e81}
   .mes-grid .cy{background:#fef3c7;border-color:#fde68a;color:#78350f}
   .mes-grid .cn{background:#f1f5f9;border-color:#e2e8f0;color:#334155;grid-column:1 / -1}
+
+  /* ===== v95: letra mais clara e legível (Resumo e Fixos) ===== */
+  body{font-size:16px;line-height:1.38;color:#0f172a}
+  h2{font-size:1.18rem;color:#0f172a}
+  label{font-size:.92rem;color:#1e293b}
+  input,select{font-size:1rem;color:#0f172a}
+  input::placeholder{color:#64748b}
+  .item{font-size:1.02rem}
+  .stat small{font-size:.82rem;color:#334155}
+  .card p,.card small,#appContent small{font-size:.9rem!important}
+  #appContent [style*="color:#64748b"],#appContent [style*="color:#94a3b8"]:not(.v){color:#475569!important}
+  #appContent [style*="color:#475569"]{color:#334155!important}
+  #appContent [style*="font-size:.7"],#appContent [style*="font-size:.8"]:not(button){font-size:.9rem!important}
+  #appContent button[style*="font-size:.8"],#appContent button[style*="font-size:.7"]{font-size:.86rem!important}
+  .mes-grid .stat small{font-size:.8rem;opacity:1}
+  .gt strong{font-size:1.12rem}
+  .gt>small,.gm small{color:#1e293b!important}
+  /* v95: nome da conta nunca fica espremido; os botões descem para a linha de baixo quando falta espaço */
+  .item.gi{flex-wrap:wrap;row-gap:10px;column-gap:8px}
+  .item.gi>div:first-child{flex:1 1 190px;min-width:min(100%,190px)}
+  .item.gi>div:last-child{margin-left:auto}
 </style>
 </head>
 <body>
@@ -326,7 +347,7 @@
 
       <div class="card">
         <h2>Gastos do dia a dia no mês</h2>
-        <input type="search" id="gQ" placeholder="🔎 Buscar gasto (nome, categoria, cartão, valor)" oninput="setFiltroQ(this.value)" style="margin-bottom:8px">
+        <input type="search" id="gQ" placeholder="🔎 Buscar por nome, cartão ou valor" oninput="setFiltroQ(this.value)" style="margin-bottom:8px">
         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px" id="gFil"></div>
         <div id="listaGastos"></div>
       </div>
@@ -4588,7 +4609,7 @@ Object.assign(window, { addVenda, pagarVenda, remVenda, registrarVenda });
 })();
 
 // ===== Atualização automática =====
-const APP_VER = "2026-12-14-94";
+const APP_VER = "2026-12-14-95";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
