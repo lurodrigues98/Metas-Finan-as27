@@ -148,6 +148,10 @@
   .item.gi{flex-wrap:wrap;row-gap:10px;column-gap:8px}
   .item.gi>div:first-child{flex:1 1 190px;min-width:min(100%,190px)}
   .item.gi>div:last-child{margin-left:auto}
+  /* v96: cartões (Nubank, Bradesco...) com letra e logo maiores */
+  .cchip{font-size:1.08rem;padding:6px 16px 6px 7px;gap:8px;line-height:1.1}
+  .cchip .logo{width:34px;height:34px;font-size:.8rem}
+  .ctb .logo{width:40px;height:40px;font-size:.9rem}
 </style>
 </head>
 <body>
@@ -2018,11 +2022,11 @@ function htmlItemFixo(f, i, compra) {
   return `
 ${compra ? `
     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 0 9px 10px;border-top:1px solid #f1f5f9">
-      <span style="min-width:0;overflow-wrap:anywhere;font-size:.95rem;color:#1e293b;${f.pago ? "text-decoration:line-through;color:#94a3b8" : ""}">${esc(f.nome)}</span>
+      <span style="min-width:0;overflow-wrap:anywhere;font-size:1.12rem;font-weight:600;color:#0f172a;${f.pago ? "text-decoration:line-through;color:#94a3b8" : ""}">${esc(f.nome)}</span>
       <span style="display:flex;gap:6px;align-items:center;flex:none">
-        <strong class="v" style="font-size:.95rem">${brl(f.valor)}</strong>
-        <button class="sec" style="width:auto;padding:5px 8px;font-size:.78rem" onclick="abrirEdFixo(${i})" title="Editar">✏️</button>
-        <button class="danger" style="padding:5px 9px;font-size:.78rem" onclick="remFixo(${i})">X</button>
+        <strong class="v" style="font-size:1.12rem">${brl(f.valor)}</strong>
+        <button class="sec" style="width:auto;padding:6px 9px;font-size:.9rem" onclick="abrirEdFixo(${i})" title="Editar">✏️</button>
+        <button class="danger" style="padding:6px 10px;font-size:.9rem" onclick="remFixo(${i})">X</button>
       </span>
     </div>` : f.guarda ? `
     <div class="item gi" style="display:block;padding:18px 0;border-bottom:1px solid #e2e8f0">
@@ -2253,10 +2257,10 @@ function htmlCartoesAgrupados(fixos, idxs) {
     const sel = seloMarca(c) || iconeTipo("Cartão de crédito");
     const aEsc = c.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
     return `
-    <div style="border:1px solid #e2e8f0;border-radius:14px;padding:12px 12px 6px;margin:10px 0;background:#fff">
+    <div class="ctb" style="border:1px solid #e2e8f0;border-radius:14px;padding:14px 14px 8px;margin:12px 0;background:#fff">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-        <div style="min-width:0;display:flex;align-items:center;gap:4px"><span>${sel}</span><div style="min-width:0"><strong style="font-size:1.05rem">${esc(c)}</strong><small style="display:block;color:#64748b">fatura${ven ? " · vence " + ven : ""}</small></div></div>
-        <div style="text-align:right;flex:none"><strong class="v" style="font-size:1.08rem;${todas ? "color:#94a3b8" : ""}">${brl(tot)}</strong>
+        <div style="min-width:0;display:flex;align-items:center;gap:4px"><span>${sel}</span><div style="min-width:0"><strong style="font-size:1.35rem">${esc(c)}</strong><small style="display:block;color:#334155">fatura${ven ? " · vence " + ven : ""}</small></div></div>
+        <div style="text-align:right;flex:none"><strong class="v" style="font-size:1.35rem;${todas ? "color:#94a3b8" : ""}">${brl(tot)}</strong>
           <button class="${todas ? "ok" : "sec"}" style="display:block;width:auto;margin-top:4px;padding:6px 10px;font-size:.8rem" onclick="pagarFatura('${aEsc}')">${todas ? "✓ Paga" + (forma ? " · " + FORMAS_PAG[forma] : "") : (picking ? "Cancelar" : "Não pago")}</button></div>
       </div>
       ${picking ? `<div style="display:flex;gap:6px;align-items:center;padding:8px 0;flex-wrap:wrap"><small style="color:#475569;width:100%">Como foi paga a fatura?</small>${Object.entries(FORMAS_PAG).map(([k, n]) => `<button style="flex:1;width:auto;padding:8px" onclick="confirmarFatura('${aEsc}', '${k}')">${n}</button>`).join("")}</div>` : ""}
@@ -2567,7 +2571,7 @@ function onFixoTipo() {
   document.getElementById("boxFixoCartao").classList.toggle("hidden", !(tipo === "Cartão de crédito" || credAss || fin));
   document.getElementById("fixoCartaoLbl").textContent = fin ? "Em qual banco? (opcional, mostra a logo)" : "Em qual cartão?";
   const _ehCt = tipo === "Cartão de crédito";
-  document.getElementById("fixoNome").placeholder = _ehCt ? "O que comprou? (ex.: Mercado)" : "Nome da conta";
+  document.getElementById("fixoNome").placeholder = _ehCt ? "O que comprou?" : "Nome da conta";
   const _bt = document.querySelector('button[onclick="addFixo()"]'); if (_bt) _bt.textContent = _ehCt ? "+ Adicionar compra no cartão" : "+ Adicionar conta fixa";
   montarChipsFixo();
   if (assin && _ultTipoFixo !== "Assinaturas") {
@@ -4609,7 +4613,7 @@ Object.assign(window, { addVenda, pagarVenda, remVenda, registrarVenda });
 })();
 
 // ===== Atualização automática =====
-const APP_VER = "2026-12-14-95";
+const APP_VER = "2026-12-14-97";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
