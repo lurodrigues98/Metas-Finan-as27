@@ -102,6 +102,17 @@
   .card.fechado>:not(h2){display:none !important}
   .card.fechado>h2{margin-bottom:0}
   /* ===== Cartão do mês (opção C) ===== */
+  .mesbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:44;display:flex;align-items:center;justify-content:space-between;gap:8px;background:#fff;border-radius:14px;padding:8px;margin:0 0 12px;box-shadow:0 2px 12px rgba(15,23,42,.14)}
+  .mesbar .mb{width:42px;height:42px;padding:0;border-radius:12px;font-size:1.25rem;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none;background:#eef2ff;color:#4f46e5}
+  .mesbar .mb.off{opacity:.35}
+  .mesbar .mbd{background:#e2e8f0;color:#334155}
+  .mesbar .mt{flex:1;min-width:0;text-align:center;font-weight:800;font-size:1.1rem;color:#1e293b;line-height:1.15}
+  .mesbar .mt small{display:block;font-weight:600;font-size:.7rem;color:#64748b;min-height:.8rem}
+  .mbmenu{position:absolute;right:6px;top:56px;background:#fff;border-radius:14px;box-shadow:0 8px 26px rgba(15,23,42,.3);padding:6px;min-width:210px;z-index:60}
+  .mbmenu button{width:100%;text-align:left;background:transparent;color:#b91c1c;font-weight:700;padding:11px 12px;border-radius:10px}
+  .mes-grid.g3{grid-template-columns:repeat(3,1fr)}
+  .mes-grid.g3 .stat strong{font-size:.92rem}
+  .mes-mais{width:100%;margin-top:8px;background:transparent;color:#4f46e5;font-weight:700;font-size:.85rem;padding:6px}
   .mes-topo{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
   .mes-topo>b{font-size:1.05rem}
   .mes-dir{display:flex;gap:8px;align-items:center}
@@ -1381,7 +1392,7 @@ function orcExtra() {
 }
 const _render0 = render;
 render = function () { _render0(); renderContas(); orcExtra(); infoLimite(); alertaVenc(); alertaFech(); };
-Object.assign(window, { mesAnterior, excluirMes, addConta, setConta, remConta, orcExtra, conferirBanco, ajustarBanco, limparAjusteBanco, _confAbertos });
+Object.assign(window, { mesAnterior, excluirMes, irMes, abrirMenuMes, removerMesMenu, mesMaisToggle: () => {}, addConta, setConta, remConta, orcExtra, conferirBanco, ajustarBanco, limparAjusteBanco, _confAbertos });
 
 
 function cacheKey(uid) {
@@ -3073,11 +3084,46 @@ function renderGuardado() {
   }).join("");
 }
 
+const MES_MIN = "2026-11", MES_MAX = "2027-12";
+function limiteMin() { const c = Object.keys(db.meses).sort()[0]; return c && c < MES_MIN ? c : MES_MIN; }
+function limiteMax() { const c = Object.keys(db.meses).sort().pop(); return c && c > MES_MAX ? c : MES_MAX; }
+const NOMES_MES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
+function nomeMesBarra(k) { const [a, m] = k.split("-").map(Number); return NOMES_MES[m - 1] + " " + a; }
+function irMes(d) {
+  const chaves = Object.keys(db.meses).sort();
+  if (d > 0) {
+    const apos = chaves.find(k => k > mesAtual);
+    if (apos) { mesAtual = apos; render(); return; }
+    const n = somaMes(mesAtual, 1);
+    if (n > limiteMax()) { aviso("Seu acesso vai até " + fmtMes(limiteMax()) + ". Para liberar mais meses, fale com o suporte."); return; }
+    novoMes();
+  } else {
+    const antes = chaves.filter(k => k < mesAtual).pop();
+    if (antes) { mesAtual = antes; render(); return; }
+    const n = somaMes(mesAtual, -1);
+    if (n < limiteMin()) { aviso("O primeiro mês disponível é " + fmtMes(limiteMin()) + "."); return; }
+    mesAnterior();
+  }
+}
+function abrirMenuMes(ev) {
+  if (ev) ev.stopPropagation();
+  const m = document.getElementById("mbMenu"); if (m) m.hidden = !m.hidden;
+}
+document.addEventListener("click", e => { const m = document.getElementById("mbMenu"); if (m && !m.hidden && !e.target.closest("#mbMenu")) m.hidden = true; });
+function removerMesMenu() { const m = document.getElementById("mbMenu"); if (m) m.hidden = true; excluirMes(); }
+function atualizarBarraMes() {
+  const t = document.getElementById("mbTit"); if (!t || !db.meses[mesAtual]) return;
+  const info = db.meses[mesAtual], vazio = !(info.fixos || []).length && !(info.gastos || []).length;
+  t.innerHTML = nomeMesBarra(mesAtual) + "<small>" + (vazio ? "sem lançamentos ainda" : "") + "</small>";
+  document.getElementById("mbPrev").classList.toggle("off", mesAtual <= limiteMin());
+  document.getElementById("mbNext").classList.toggle("off", mesAtual >= limiteMax());
+}
 function novoMes() {
   const chaves = Object.keys(db.meses).sort();
   const [ano, mes] = chaves[chaves.length - 1].split("-").map(Number);
   const d = new Date(ano, mes, 1);
   const novo = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+  if (novo > limiteMax()) { aviso("Seu acesso vai até " + fmtMes(limiteMax()) + ". Para liberar mais meses, fale com o suporte."); return; }
   const atual = db.meses[mesAtual];
   db.meses[novo] = {
     renda: atual.renda,
@@ -3098,6 +3144,7 @@ function mesAnterior() {
   const prim = chaves[0];
   const novo = somaMes(prim, -1);
   if (db.meses[novo]) { mesAtual = novo; render(); return; }
+  if (novo < limiteMin()) { aviso("O primeiro mês disponível é " + fmtMes(limiteMin()) + "."); return; }
   const base = db.meses[prim];
   db.meses[novo] = { renda: base.renda, fixos: [], orc: JSON.parse(JSON.stringify(base.orc || {})), gastos: [], meta: 0 };
   const r = calcularAcumuladoAte(novo);
@@ -4516,28 +4563,32 @@ Object.assign(window, { addVenda, pagarVenda, remVenda, registrarVenda });
 (function () {
   const sel = document.getElementById("mesSelect"); if (!sel) return;
   const card = sel.closest(".card"), row = sel.closest(".row"); if (!card || !row) return;
-  const novo = row.querySelector("button"), E = id => document.getElementById(id).closest(".stat");
+  const E = id => document.getElementById(id).closest(".stat");
   sel.setAttribute("aria-label", "Mês");
-  const topo = document.createElement("div"); topo.className = "mes-topo";
-  const tit = document.createElement("b"); tit.textContent = "Mês";
-  const dir = document.createElement("div"); dir.className = "mes-dir"; dir.appendChild(sel); const ant = document.createElement("button"); ant.className = "sec"; ant.textContent = "◀ Anterior"; ant.setAttribute("onclick", "mesAnterior()"); ant.title = "Criar o mês anterior ao primeiro"; dir.appendChild(novo); dir.appendChild(ant);
-  topo.appendChild(tit); topo.appendChild(dir);
-  const g = document.createElement("div"); g.className = "mes-grid";
-  const def = [["lblRenda", "Renda", "cg"], ["lblSaidas", "Saídas (fixos + dia a dia)", "cr"], ["lblMeta", "Meta do mês", "cb"], ["lblFluxoMes", "Sobra do mês", "cg"], ["lblReserva", "Reserva", "cy"], ["lblSaldoAcum", "Saldo até aqui", "cg"], ["lblSaldoBase", "Saldo inicial", "cn"]];
-  def.forEach(([id, nome, cl]) => { const s = E(id); s.querySelector("small").textContent = nome; s.classList.add(cl); s.id = "st_" + id; g.appendChild(s); });
+  const oc = document.createElement("div"); oc.style.display = "none";
+  const g = document.createElement("div"); g.className = "mes-grid g3";
+  const g2 = document.createElement("div"); g2.className = "mes-grid"; g2.style.marginTop = "8px"; g2.hidden = true;
+  const def = [["lblRenda", "Renda", "cg", 0], ["lblSaidas", "Saídas", "cr", 0], ["lblFluxoMes", "Sobra", "cg", 0], ["lblMeta", "Meta do mês", "cb", 1], ["lblReserva", "Reserva", "cy", 1], ["lblSaldoAcum", "Saldo até aqui", "cg", 1], ["lblSaldoBase", "Saldo inicial", "cn", 1]];
+  def.forEach(([id, nome, cl, ex]) => { const s = E(id); s.querySelector("small").textContent = nome; s.classList.add(cl); s.id = "st_" + id; (ex ? g2 : g).appendChild(s); });
   [...card.children].forEach(c => c.remove());
-  card.appendChild(topo); card.appendChild(g);
-  const bx = document.createElement("button"); bx.className = "sec"; bx.style.cssText = "width:100%;margin-top:10px;padding:9px;font-size:.85rem;color:#b91c1c"; bx.textContent = "🗑 Excluir este mês"; bx.setAttribute("onclick", "excluirMes()"); card.appendChild(bx);
+  oc.appendChild(sel);
+  const mais = document.createElement("button"); mais.className = "mes-mais"; mais.textContent = "Ver todos os números ▾";
+  mais.onclick = () => { g2.hidden = !g2.hidden; mais.textContent = g2.hidden ? "Ver todos os números ▾" : "Mostrar menos ▴"; };
+  card.appendChild(oc); card.appendChild(g); card.appendChild(mais); card.appendChild(g2);
+  const bar = document.createElement("div"); bar.className = "mesbar";
+  bar.innerHTML = '<button class="mb" id="mbPrev" onclick="irMes(-1)" aria-label="Mês anterior">‹</button><div class="mt" id="mbTit"></div><button class="mb" id="mbNext" onclick="irMes(1)" aria-label="Próximo mês">›</button><button class="mb mbd" id="mbDots" onclick="abrirMenuMes(event)" aria-label="Mais opções">⋯</button><div class="mbmenu" id="mbMenu" hidden><button onclick="removerMesMenu()">✕ Remover este mês</button></div>';
+  card.parentNode.insertBefore(bar, card);
   const _r6 = render;
   render = function () {
     _r6();
+    atualizarBarraMes();
     [["lblFluxoMes", "cg"], ["lblSaldoAcum", "cg"]].forEach(([id]) => { const st = document.getElementById("st_" + id), neg = document.getElementById(id).classList.contains("neg"); st.classList.toggle("cg", !neg); st.classList.toggle("cr", neg); });
   };
   render();
 })();
 
 // ===== Atualização automática =====
-const APP_VER = "2026-12-14-93";
+const APP_VER = "2026-12-14-94";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
