@@ -709,6 +709,7 @@ const firestore = getFirestore(app);
 
 let currentUser = null;
 let pagandoIdx = null;
+let adiandoIdx = null, adiandoMes = null, adiarSel = "", adiarDia = 5, adiarJuros = "", adiarManual = false;
 let pagandoFat = null, pagandoFatMes = "", fatSel = {}, fatFormaSel = "";
 let pagandoMes = "";
 let removendoIdx = null;
@@ -1287,7 +1288,7 @@ function itensCredito(c) {
   const add = (mes, f, motivo) => out.push({ nome: f.nome, mes, valor: Number(f.valor || 0), motivo });
   Object.keys(db.meses).sort().forEach(mes => {
     (db.meses[mes].fixos || []).forEach(f => {
-      if (f.cartao !== c.nome) return;
+      if (f.cartao !== c.nome || f.adiada) return;
       if (f.recGrupo) { (grupos[f.recGrupo] = grupos[f.recGrupo] || []).push({ mes, f }); return; }
       if (f.pago) return;
       if (f.parcela || f.tipo === "Cartão de crédito" || mes <= hoje) add(mes, f, f.parcela && f.parcela.total > 1 ? "parcela" : "compra");
@@ -1742,7 +1743,7 @@ function calcularAcumuladoAte(alvo) {
   let saldo = Number(db.saldo || 0);
   for (const m of chaves) {
     const info = db.meses[m];
-    const fixos = (info.fixos || []).reduce((s, x) => s + Number(x.valor || 0), 0);
+    const fixos = (info.fixos || []).reduce((s, x) => s + vf(x), 0);
     const orcTotal = Object.values(info.orc || {}).reduce((s, x) => s + Number(x || 0), 0);
     const gastosTotal = (info.gastos || []).filter(x => !x.noFixo).reduce((s, x) => s + Number(x.valor || 0), 0);
     const custoVariavel = gastosTotal > 0 ? Math.max(orcTotal, gastosTotal) : orcTotal;
@@ -2039,7 +2040,7 @@ function htmlItemFixo(f, i, compra) {
     : ` <small onclick="editVenc(${i})" style="color:#4f46e5;cursor:pointer;font-weight:700">+ vencimento</small>`;
   const selo = f.cartao ? " " + badgeCartao(f.cartao) : "";
   return `
-${compra ? `
+${f.adiada ? htmlItemAdiada(f, i) : compra ? `
     <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 8px;padding:9px 0 9px 10px;border-top:1px solid #f1f5f9">
       <span style="min-width:0;overflow-wrap:anywhere;font-size:1.12rem;font-weight:600;color:#0f172a;${f.pago ? "text-decoration:line-through;color:#94a3b8" : ""}">${esc(f.nome)}</span>
       <span style="display:flex;gap:6px;align-items:center;flex:none">
@@ -2070,10 +2071,11 @@ ${compra ? `
       <div style="display:flex;gap:8px;align-items:center">
         <strong class="v">${brl(f.valor)}</strong>
         <button class="${f.pago ? "ok" : picking ? "sec" : ""}" style="width:auto;padding:8px 14px;font-size:.9rem" onclick="togglePago(${i})">${f.guarda ? (f.pago ? "✓ Guardado" : "Não guardei") : f.pago ? "✓ Pago" + (f.formaPag ? " · " + FORMAS_PAG[f.formaPag] : "") : (picking ? "Cancelar" : "Pagar")}</button>
+        ${!f.pago && !f.guarda && !f.cartao ? (f.atrasadaDe ? `<button class="sec" style="width:auto;padding:8px 12px;font-size:.9rem" onclick="abrirAdiar(${i})">${adiandoIdx === i && adiandoMes === mesAtual ? "Fechar" : "Mover"}</button>` : `<button class="sec" style="width:auto;padding:8px 12px;font-size:.9rem;color:#b45309;border-color:#f59e0b" onclick="abrirAdiar(${i})">${adiandoIdx === i && adiandoMes === mesAtual ? "Fechar" : "Adiar"}</button>`) : ""}
         <button class="sec" style="width:auto;padding:6px 9px;font-size:.8rem" onclick="abrirEdFixo(${i})" title="Editar">✏️</button>
         <button class="danger" onclick="remFixo(${i})">X</button>
       </div>
-    </div>`}${htmlFin(f)}${editing ? `
+    </div>`}${f.atrasadaDe && !f.adiada ? htmlTagAtrasada(f) : ""}${htmlPainelAdiar(f, i)}${htmlFin(f)}${editing ? `
     <div style="display:grid;gap:8px;padding:6px 0 14px">
       <small style="color:#475569;font-weight:700">Editar conta</small>
       <input type="text" id="edNome" value="${esc(f.nome)}" placeholder="Nome da conta">
@@ -2347,7 +2349,7 @@ function htmlFixos(info) {
   const ordem = [...TIPOS_FIXO, "Outras contas"].filter(t => grupos[t]);
   return ordem.map(t => {
     const idxs = grupos[t];
-    const tot = idxs.reduce((s, i) => s + Number(fixos[i].valor || 0), 0);
+    const tot = idxs.reduce((s, i) => s + vf(fixos[i]), 0);
     return `
       <div style="display:flex;justify-content:space-between;align-items:center;margin:14px 0 4px;padding-bottom:4px;border-bottom:2px solid #e2e8f0;font-weight:800;color:#334155">
         <span>${EMO_T[t] || ""} ${t === "Guardar" ? "Guardar primeiro" : t}${t === "Financiamento" ? ' <small style="font-weight:600;color:#64748b">total por mês</small>' : ""}</span><span>${brl(tot)}</span>
@@ -2486,7 +2488,7 @@ function garantirMes(chave, base) {
   if (!db.meses[chave]) {
     db.meses[chave] = {
       renda: base.renda,
-      fixos: base.fixos.filter(f => !f.parcela && !f.recGrupo && !f.unico).map(f => { const c = { ...f, pago: false }; delete c.formaPag; return c; }),
+      fixos: base.fixos.filter(f => !f.parcela && !f.recGrupo && !f.unico).map(f => { const c = { ...f, pago: false }; delete c.formaPag; delete c.adiada; return c; }),
       orc: JSON.parse(JSON.stringify(base.orc)),
       gastos: [],
       meta: base.meta
@@ -2803,6 +2805,7 @@ function confirmarPagamento(idx, forma) {
 
 function remFixo(idx) {
   const f = db.meses[mesAtual].fixos[idx];
+  if (f && (f.adiada || f.atrasadaDe)) limparLigacaoAdiar(f);
   if (f && f.recGrupo) {
     removendoIdx = (removendoIdx === idx && removendoMes === mesAtual) ? null : idx;
     removendoMes = mesAtual;
@@ -3203,7 +3206,7 @@ function novoMes() {
   const atual = db.meses[mesAtual];
   db.meses[novo] = {
     renda: atual.renda,
-    fixos: JSON.parse(JSON.stringify(atual.fixos)).filter(f => !f.parcela && !f.recGrupo && !f.unico).map(f => { const c = { ...f, pago: false }; delete c.formaPag; return c; }),
+    fixos: JSON.parse(JSON.stringify(atual.fixos)).filter(f => !f.parcela && !f.recGrupo && !f.unico).map(f => { const c = { ...f, pago: false }; delete c.formaPag; delete c.adiada; return c; }),
     orc: JSON.parse(JSON.stringify(atual.orc)),
     gastos: [],
     meta: atual.meta
@@ -3545,12 +3548,12 @@ function fechamentoDados(mes) {
   const nGuard = fixos.filter(f => f.guarda).length, nGuardOk = fixos.filter(f => f.guarda && f.pago).length;
   const metaExtra = info.metaOk ? Math.max(0, Number(info.metaGuardada || 0) - gTot) : 0;
   const guardado = guardPagos + metaExtra;
-  const fixosSaiu = fixos.filter(f => !f.guarda).reduce((x, f) => x + Number(f.valor || 0), 0);
+  const fixosSaiu = fixos.filter(f => !f.guarda).reduce((x, f) => x + vf(f), 0);
   const gastosTot = gastos.reduce((x, g) => x + Number(g.valor || 0), 0);
   const saiu = fixosSaiu + gastosTot;
   const renda = Number(info.renda || 0);
   const sobra = renda - saiu - guardado;
-  const comuns = fixos.filter(f => !f.guarda);
+  const comuns = fixos.filter(f => !f.guarda && !f.adiada);
   const pagas = comuns.filter(f => f.pago).length;
   const cats = Object.keys(CATS).map(k => {
     const lim = Number((info.orc || {})[k] || 0);
@@ -3566,7 +3569,7 @@ function fechamentoDados(mes) {
   let saiuAnt = null;
   if (db.meses[ant]) {
     const ia = db.meses[ant];
-    saiuAnt = (ia.fixos || []).filter(f => !f.guarda).reduce((x, f) => x + Number(f.valor || 0), 0) + (ia.gastos || []).filter(g => !g.noFixo).reduce((x, g) => x + Number(g.valor || 0), 0);
+    saiuAnt = (ia.fixos || []).filter(f => !f.guarda).reduce((x, f) => x + vf(f), 0) + (ia.gastos || []).filter(g => !g.noFixo).reduce((x, g) => x + Number(g.valor || 0), 0);
   }
   const fins = fixos.filter(f => f.fin && f.fin.fim).map(f => ({ f, falta: difMeses(mes, f.fin.fim) }));
   return { info, mes, renda, saiu, guardado, sobra, pagas, nComuns: comuns.length, nGuard, nGuardOk, cats, estouro, diaCaro, maior, saiuAnt, fins, gTot };
@@ -4689,7 +4692,7 @@ Object.assign(window, { addVenda, pagarVenda, remVenda, registrarVenda });
 })();
 
 // ===== Atualização automática =====
-const APP_VER = "2026-12-14-102";
+const APP_VER = "2026-12-15-103";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
@@ -4699,6 +4702,150 @@ async function checarVersao() {
 }
 checarVersao();
 document.addEventListener("visibilitychange", () => { if (!document.hidden) checarVersao(); });
+
+// ===== Adiar parcela (v103) =====
+function vf(f) { return f.adiada ? 0 : Number(f.valor || 0); }
+function garantirAte(m) {
+  const ks = Object.keys(db.meses).sort(); let last = ks[ks.length - 1];
+  while (last < m) { const nx = somaMes(last, 1); if (nx > limiteMax()) break; garantirMes(nx, db.meses[last]); last = nx; }
+}
+function acharOrig(f) {
+  if (!f.atrasadaDe) return null;
+  const m = db.meses[f.atrasadaDe.mes];
+  return m ? m.fixos.find(x => x.adiada && x.adiada.uid === f.atrasadaDe.uid) || null : null;
+}
+function acharCopia(f) {
+  if (!f.adiada) return null;
+  const m = db.meses[f.adiada.para];
+  return m ? m.fixos.find(x => x.atrasadaDe && x.atrasadaDe.uid === f.adiada.uid) || null : null;
+}
+function limparLigacaoAdiar(f) {
+  if (f.adiada) {
+    const m = db.meses[f.adiada.para];
+    if (m) m.fixos = m.fixos.filter(x => !(x.atrasadaDe && x.atrasadaDe.uid === f.adiada.uid));
+  } else if (f.atrasadaDe) {
+    const o = acharOrig(f); if (o) delete o.adiada;
+  }
+}
+function adiarBase(f) { return f.atrasadaDe ? f.atrasadaDe.mes : mesAtual; }
+function adiarCands(f) {
+  const base = adiarBase(f), out = [];
+  for (let k = 1; k <= 3; k++) { const m = somaMes(base, k); if (m <= limiteMax()) out.push(m); }
+  return out;
+}
+function adiarValores(f) {
+  const o = f.atrasadaDe ? acharOrig(f) : f;
+  const valor = Number((o || f).valor || 0);
+  const diff = Math.max(1, mesesEntre(adiarBase(f), adiarSel));
+  const est = Math.round(valor * (0.02 + 0.01 * diff) * 100) / 100;
+  const juros = adiarManual && adiarJuros !== "" ? Math.max(0, Number(adiarJuros) || 0) : est;
+  return { valor, est, juros, total: Math.round((valor + juros) * 100) / 100 };
+}
+function mesesEntre(a, b) { return (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7)); }
+function folgaDe(m, f) {
+  garantirAte(m);
+  let v = calcularAcumuladoAte(m).fluxo;
+  const info = db.meses[m];
+  if (f.atrasadaDe && m === mesAtual) v += Number(f.valor || 0);
+  else if (info) { const c = info.fixos.find(x => x.atrasadaDe && f.atrasadaDe && x.atrasadaDe.uid === f.atrasadaDe.uid); if (c) v += Number(c.valor || 0); }
+  return v;
+}
+function abrirAdiar(i) {
+  if (adiandoIdx === i && adiandoMes === mesAtual) { adiandoIdx = null; render(); return; }
+  const f = db.meses[mesAtual].fixos[i];
+  adiandoIdx = i; adiandoMes = mesAtual; adiarManual = false; adiarJuros = "";
+  const cands = adiarCands(f);
+  if (!cands.length) { adiandoIdx = null; aviso("Não há mês disponível depois deste."); return; }
+  adiarSel = f.atrasadaDe ? mesAtual : cands[0];
+  adiarDia = f.atrasadaDe ? (f.venc || 5) : 5;
+  // escolhe automaticamente o mês com mais folga
+  const v = adiarValores(f);
+  let best = cands[0], bv = -1e15;
+  cands.forEach(m => { const x = folgaDe(m, f) - v.total; if (x > bv) { bv = x; best = m; } });
+  adiarSel = best;
+  render();
+}
+function adiarEscolher(m) { adiarSel = m; render(); }
+function adiarSetDia(v) { adiarDia = Math.max(1, Math.min(31, Math.round(Number(v) || 5))); }
+function adiarSetJuros(v) { adiarJuros = v; adiarManual = v !== ""; render(); }
+function htmlPainelAdiar(f, i) {
+  if (adiandoIdx !== i || adiandoMes !== mesAtual) return "";
+  const cands = adiarCands(f), v = adiarValores(f), mover = !!f.atrasadaDe;
+  const linhas = cands.map(m => ({ m, sem: folgaDe(m, f) })).map(r => ({ ...r, com: r.sem - v.total }));
+  const best = linhas.reduce((a, b) => b.com > a.com ? b : a, linhas[0]);
+  const cor = n => n < 0 ? "#dc2626" : "#15803d";
+  const chips = cands.map(m => `<button class="${m === adiarSel ? "" : "sec"}" style="flex:1;width:auto;padding:10px 8px;font-size:.95rem" onclick="adiarEscolher('${m}')">${fmtMes(m)}${m === best.m ? " ⭐" : ""}</button>`).join("");
+  const tab = linhas.map(r => `<tr style="${r.m === adiarSel ? "background:#fffbeb;font-weight:800" : ""}"><td style="padding:6px 4px">${fmtMes(r.m)}${r.m === best.m ? " ⭐" : ""}</td><td style="padding:6px 4px;text-align:right;color:${cor(r.sem)}">${brl(r.sem)}</td><td style="padding:6px 4px;text-align:right;color:${cor(r.com)}">${brl(r.com)}</td></tr>`).join("");
+  return `
+    <div style="margin:4px 0 14px;padding:14px;border-radius:14px;background:#fffbeb;border:1px solid #fcd34d;display:grid;gap:10px;color:#1e293b">
+      <strong style="font-size:1.05rem">${mover ? "Em qual mês pagar a atrasada?" : "Adiar " + esc(f.nome) + " · em qual mês você paga?"}</strong>
+      <div style="display:flex;gap:6px">${chips}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <label style="flex:1;min-width:120px;font-size:.85rem;font-weight:700">Dia que pretende pagar<input type="number" min="1" max="31" inputmode="numeric" value="${adiarDia}" onchange="adiarSetDia(this.value)"></label>
+        <label style="flex:1;min-width:120px;font-size:.85rem;font-weight:700">Juros e multa (R$)<input type="number" step="0.01" inputmode="decimal" value="${v.juros}" onchange="adiarSetJuros(this.value)"></label>
+      </div>
+      <small style="color:#64748b">Estimativa: multa 2% + juros de 1% ao mês (${brl(v.est)}). Se o banco informou outro valor, digite acima.</small>
+      <div style="display:flex;justify-content:space-between;font-size:1.05rem"><span>Valor a pagar</span><strong>${brl(v.total)}</strong></div>
+      <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:.92rem">
+        <tr style="color:#64748b;font-size:.8rem;text-align:right"><th style="text-align:left;padding:4px">Mês</th><th style="padding:4px">Folga sem ela</th><th style="padding:4px">Folga pagando aqui</th></tr>${tab}
+      </table></div>
+      <div style="font-size:.92rem">⭐ <strong>${fmtMes(best.m)}</strong> é o mês com mais folga: sobraria ${brl(best.com)}.${linhas.every(r => r.com < 0) ? ' <span style="color:#dc2626;font-weight:700">Nenhum mês dos próximos fica positivo.</span>' : ""}</div>
+      <div style="display:flex;gap:8px"><button style="flex:1;width:auto;padding:12px" onclick="confirmarAdiar(${i})">${mover ? "Mover para " : "Adiar para "}${fmtMes(adiarSel)}</button><button class="sec" style="width:auto;padding:12px" onclick="abrirAdiar(${i})">Cancelar</button></div>
+    </div>`;
+}
+function htmlItemAdiada(f, i) {
+  const a = f.adiada, dd = String(a.dia).padStart(2, "0") + "/" + a.para.slice(5, 7);
+  return `
+    <div class="item gi" style="opacity:.85">
+      <div><span class="gt" style="color:#94a3b8"><strong style="text-decoration:line-through">${esc(f.nome)}</strong><span class="gm" style="color:#b45309;font-weight:700">⏭ adiada para ${dd}</span></span></div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <strong class="v" style="text-decoration:line-through;color:#94a3b8">${brl(f.valor)}</strong>
+        <button class="sec" style="width:auto;padding:8px 12px;font-size:.9rem" onclick="voltarAdiada(${i})">↩ Voltar</button>
+      </div>
+    </div>`;
+}
+function htmlTagAtrasada(f) {
+  const a = f.atrasadaDe, o = acharOrig(f), j = o ? o.adiada.juros : 0;
+  return `<div style="margin:-6px 0 10px;font-size:.88rem;color:#b45309;font-weight:700">⏰ Atrasada de ${fmtMes(a.mes)} · inclui ${brl(j)} de juros e multa</div>`;
+}
+function confirmarAdiar(i) {
+  const info = db.meses[mesAtual], f = info.fixos[i];
+  if (!f || !adiarSel) return;
+  const v = adiarValores(f);
+  if (f.atrasadaDe) {
+    const o = acharOrig(f); if (!o) { aviso("Conta original não encontrada."); return; }
+    info.fixos.splice(i, 1);
+    garantirAte(adiarSel);
+    const c = { ...f, valor: v.total, venc: adiarDia, pago: false };
+    db.meses[adiarSel].fixos.push(c);
+    o.adiada = { para: adiarSel, dia: adiarDia, juros: v.juros, uid: o.adiada.uid };
+    adiandoIdx = null;
+    salvarDados(); render();
+    aviso("Atrasada movida para " + fmtMes(adiarSel) + ".");
+    return;
+  }
+  const uid = "a" + Date.now().toString(36);
+  garantirAte(adiarSel);
+  const c = JSON.parse(JSON.stringify(f));
+  ["adiada", "recGrupo", "parcela", "formaPag", "fin", "ate"].forEach(k => delete c[k]);
+  Object.assign(c, { valor: v.total, venc: adiarDia, pago: false, unico: true, atrasadaDe: { mes: mesAtual, uid } });
+  db.meses[adiarSel].fixos.push(c);
+  f.adiada = { para: adiarSel, dia: adiarDia, juros: v.juros, uid };
+  adiandoIdx = null;
+  salvarDados(); render();
+  aviso(esc(f.nome) + " adiada para " + fmtMes(adiarSel) + ".");
+}
+function voltarAdiada(i) {
+  const f = db.meses[mesAtual].fixos[i];
+  if (!f || !f.adiada) return;
+  const c = acharCopia(f);
+  if (c && c.pago) { aviso("A atrasada já foi paga em " + fmtMes(f.adiada.para) + ". Desfaça esse pagamento antes."); return; }
+  limparLigacaoAdiar(f);
+  delete f.adiada;
+  salvarDados(); render();
+  aviso("Conta de volta em " + fmtMes(mesAtual) + ".");
+}
+Object.assign(window, { abrirAdiar, adiarEscolher, adiarSetDia, adiarSetJuros, confirmarAdiar, voltarAdiada });
 </script>
 </body>
 </html>
