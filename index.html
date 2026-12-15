@@ -1417,7 +1417,7 @@ function orcExtra() {
 }
 const _render0 = render;
 render = function () { _render0(); renderContas(); orcExtra(); infoLimite(); alertaVenc(); alertaFech(); };
-Object.assign(window, { mesAnterior, excluirMes, irMes, abrirMenuMes, removerMesMenu, mesMaisToggle: () => {}, addConta, setConta, remConta, orcExtra, conferirBanco, ajustarBanco, limparAjusteBanco, _confAbertos });
+Object.assign(window, { setVisaoGastos, mesAnterior, excluirMes, irMes, abrirMenuMes, removerMesMenu, mesMaisToggle: () => {}, addConta, setConta, remConta, orcExtra, conferirBanco, ajustarBanco, limparAjusteBanco, _confAbertos });
 
 
 function cacheKey(uid) {
@@ -1984,7 +1984,7 @@ function render() {
   }).join("");
   const _resto = gastosF.filter(([g]) => !_ehCt(g));
   document.getElementById("listaGastos").innerHTML = gastosF.length
-    ? _blocosCt + (_blocosCt && _resto.length ? '<div style="margin:14px 0 2px;font-weight:800;color:#334155;border-bottom:2px solid #e2e8f0;padding-bottom:4px">Pix, débito e outros</div>' : "") + htmlGastosPorCategoria(_resto)
+    ? htmlSeletorVisao() + (gVisao === "cat" ? htmlGastosPorCategoria(gastosF) : _blocosCt + (_blocosCt && _resto.length ? '<div style="margin:14px 0 2px;font-weight:800;color:#334155;border-bottom:2px solid #e2e8f0;padding-bottom:4px">Pix, débito e outros</div>' : "") + htmlGastosPorCategoria(_resto))
     : '<p style="color:#64748b;font-size:.88rem;margin:0">' + (gastos.length ? "Nenhum gasto encontrado com esse filtro." : "Nenhum gasto do dia a dia lançado neste mês.") + '</p>';
 
   document.getElementById("totalFixosLbl").textContent = brl(calc.fixos);
@@ -1996,6 +1996,13 @@ function render() {
   document.getElementById("listaFixos").innerHTML = htmlFixos(info);
 }
 
+let gVisao = "cat";
+try { if (localStorage.getItem("fin_gvisao") === "cartao") gVisao = "cartao"; } catch (e) {}
+function setVisaoGastos(v) { gVisao = v; try { localStorage.setItem("fin_gvisao", v); } catch (e) {} render(); }
+function htmlSeletorVisao() {
+  const b = (v, n) => `<button onclick="setVisaoGastos('${v}')" style="flex:1;width:auto;padding:10px;border-radius:9px;font-size:.95rem;${gVisao === v ? "background:#4f46e5;color:#fff" : "background:transparent;color:#475569"}">${n}</button>`;
+  return `<div style="display:flex;gap:4px;background:#e2e8f0;border-radius:12px;padding:4px;margin:4px 0 8px">${b("cat", "Por categoria")}${b("cartao", "Por cartão")}</div>`;
+}
 function htmlGastosPorCategoria(lista) {
   const por = {};
   lista.forEach(([g, i]) => { const k = g.cat || "outros"; (por[k] = por[k] || []).push([g, i]); });
@@ -2009,7 +2016,7 @@ function htmlGastosPorCategoria(lista) {
         <strong class="v" style="font-size:1.25rem;flex:none">${brl(tot)}</strong>
       </div>
       ${arr.map(([g, i]) => `<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 8px;padding:10px 0;border-top:1px solid #f1f5f9">
-        <span style="min-width:0;flex:1 1 80px;overflow-wrap:anywhere"><span style="font-size:1.1rem;font-weight:600;color:#0f172a">${esc(g.desc)}</span><small style="display:block;color:#334155">${[g.sub ? nomeSub(g.cat, g.sub) : "", g.data ? fmtData(g.data) : "", g.forma ? nomeForma(g.forma) : ""].filter(Boolean).join(" · ")}</small></span>
+        <span style="min-width:0;flex:1 1 80px;overflow-wrap:anywhere"><span style="font-size:1.1rem;font-weight:600;color:#0f172a">${esc(g.desc)}</span><small style="display:block;color:#334155">${[g.sub ? nomeSub(g.cat, g.sub) : "", g.data ? fmtData(g.data) : "", g.forma ? nomeForma(g.forma) : ""].filter(Boolean).join(" · ")}${g.forma === "credito" && g.cartao ? ' <span style="display:inline-block;background:#f3e8ff;color:#6b21a8;border-radius:99px;padding:1px 9px;font-size:.78rem;font-weight:800;margin-left:2px">' + esc(g.cartao) + '</span>' : ""}</small></span>
         <span style="display:flex;gap:6px;align-items:center;margin-left:auto"><strong class="v" style="font-size:1.1rem">${brl(g.valor)}</strong>${g.grupo ? "" : `<button class="sec" style="width:auto;padding:6px 9px;font-size:.9rem" onclick="editarGasto('${mesAtual}', ${i})">✏️</button>`}<button class="danger" style="padding:6px 10px;font-size:.9rem" onclick="remGasto(${i})">X</button></span>
       </div>`).join("")}
     </div>`;
@@ -4657,7 +4664,7 @@ Object.assign(window, { addVenda, pagarVenda, remVenda, registrarVenda });
 })();
 
 // ===== Atualização automática =====
-const APP_VER = "2026-12-14-100";
+const APP_VER = "2026-12-14-101";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
