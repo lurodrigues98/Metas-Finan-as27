@@ -283,6 +283,7 @@
     </div>
 
     <div id="tabResumo">
+      <div class="avisoCorr"></div>
       <div id="alertaOrc"></div>
       <div id="repBox"></div>
       <div class="card">
@@ -390,6 +391,7 @@
     </div>
 
     <div id="tabFixos" class="hidden">
+      <div class="avisoCorr"></div>
       <div class="card">
         <h2>Renda e quanto guardar neste mês</h2>
         <p style="font-size:.84rem;color:#475569;margin:-4px 0 10px">Diga quanto você ganha e quanto quer guardar só neste mês. Exemplo: ganho R$ 3.000 e quero guardar R$ 300.</p>
@@ -740,7 +742,7 @@ let currentUser = null;
 let pagandoIdx = null;
 let orcPagAberto = null, orcPagCartao = null;
 let jtEdit = false, plEdit = null, plVal = null, plForma = "", plCartao = "", plCorrigir = false;
-let edGuard = null, adiandoFat = null, adiandoIdx = null, adiandoMes = null, adiarSel = "", adiarDia = 5, adiarJuros = "", adiarManual = false;
+let corrResumo = null, edGuard = null, adiandoFat = null, adiandoIdx = null, adiandoMes = null, adiarSel = "", adiarDia = 5, adiarJuros = "", adiarManual = false;
 let pagandoFat = null, pagandoFatMes = "", fatSel = {}, fatFormaSel = "";
 let pagandoMes = "";
 let removendoIdx = null;
@@ -4945,7 +4947,7 @@ function objSalvar() {
 }
 Object.assign(window, { jtAbrir, jtFechar, jtSalvar, jtAuto, plAbrir, plFechar, plSalvar, plComoPagar, plSetForma, plSetCartao, plCorrigirDatas, plSemana, objEditar, objFechar, objSalvar });
 // ===== Atualização automática =====
-const APP_VER = "2026-12-15-110";
+const APP_VER = "2026-12-15-111";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
@@ -5266,6 +5268,81 @@ function naoGuardeiBtn(i) {
   salvarDados(); render();
 }
 Object.assign(window, { guardeiBtn, naoGuardeiBtn });
+
+// ===== Corrigir compras feitas no dia que o cartão vira (v111) =====
+function acharViraDia() {
+  const out = [];
+  const meses = Object.keys(db.meses).sort();
+  meses.forEach(mes => {
+    (db.meses[mes].gastos || []).forEach(g => {
+      if (g.forma !== "credito" || !g.cartao || !g.grupo) return;
+      const cc = (db.cartoes || {})[g.cartao] || {};
+      const vira = Number(cc.vira) || 0;
+      if (!vira || Number((g.data || "").slice(8, 10)) !== vira) return;
+      const parcelas = [];
+      meses.forEach(m => (db.meses[m].fixos || []).forEach(f => { if (f.parcela && f.parcela.grupo === g.grupo) parcelas.push({ m, f }); }));
+      const p1 = parcelas.find(x => x.f.parcela.n === 1);
+      if (!p1) return;
+      const venc = Number(p1.f.venc) || Number(cc.venc) || 0;
+      const antigo = somaMes(g.data.slice(0, 7), venc > 0 && venc <= vira ? 1 : 0);
+      if (p1.m !== antigo) return;
+      const motivo = parcelas.some(x => x.f.pago) ? "Já tem parcela paga. Não vou mexer." : parcelas.some(x => x.f.adiada || x.f.atrasadaDe) ? "Tem parcela adiada. Não vou mexer." : "";
+      out.push({ g, parcelas, antigo, novo: somaMes(antigo, 1), venc, vira, motivo });
+    });
+  });
+  return out;
+}
+function renderCorrecao() {
+  const els = document.querySelectorAll(".avisoCorr"); if (!els.length) return;
+  let html = "";
+  if (corrResumo) {
+    html = `<div style="background:#ecfdf5;border:2px solid #86efac;border-radius:16px;padding:14px;margin-bottom:14px;color:#14532d"><b>✓ Compras corrigidas</b><div style="font-size:.9rem;margin-top:6px;line-height:1.4">${corrResumo}</div><button class="sec" style="width:auto;margin-top:10px;padding:10px 16px" onclick="corrFechar()">Ok</button></div>`;
+  } else if (db && db.meses && !(db.correcoes && db.correcoes.viraDia)) {
+    const lista = acharViraDia();
+    if (lista.length) {
+      const dm = (m, d) => String(d || 1).padStart(2, "0") + "/" + m.slice(5, 7);
+      const vs = [...new Set(lista.map(x => x.vira))].join(" e ");
+      const itens = lista.map(x => {
+        const n = x.parcelas.length, nome = String(x.g.desc || "").replace(/\s*\(\d+\/\d+\)\s*$/, "");
+        const tot = Number(x.g.valorTotal || x.g.valor || 0);
+        const d = String(x.g.data).slice(8, 10) + "/" + String(x.g.data).slice(5, 7);
+        const ult = n > 1 ? `<small style="display:block;color:#475569;margin-top:2px;font-size:.84rem">Última parcela: ${fmtMes(somaMes(x.antigo, n - 1))} → ${fmtMes(somaMes(x.novo, n - 1))}</small>` : "";
+        const corpo = x.motivo ? `<small style="display:block;color:#475569;margin-top:2px;font-size:.84rem">${x.motivo}</small>` : `<div style="margin-top:6px;font-weight:800"><span style="color:#94a3b8;text-decoration:line-through">fatura ${dm(x.antigo, x.venc)}</span> → <span style="color:#15803d">fatura ${dm(x.novo, x.venc)}</span></div>${ult}`;
+        return `<div style="background:${x.motivo ? "#f8fafc" : "#fff"};border:1px solid ${x.motivo ? "#e2e8f0" : "#fde68a"};border-radius:12px;padding:10px 12px;margin-top:8px"><b style="display:block">${esc(nome)} · ${brl(tot)}</b><small style="display:block;color:#475569;margin-top:2px;font-size:.84rem">${esc(x.g.cartao)} · comprada em ${d} · ${n} parcela${n > 1 ? "s" : ""}</small>${corpo}</div>`;
+      }).join("");
+      const ok = lista.filter(x => !x.motivo).length;
+      html = `<div style="background:#fffbeb;border:2px solid #f59e0b;border-radius:16px;padding:14px;margin-bottom:14px;color:#78350f">
+        <b style="font-size:1.05rem">🔧 Corrigir compras no cartão</b>
+        <p style="margin:6px 0 0;font-size:.9rem">Achei <b>${lista.length} compra${lista.length > 1 ? "s" : ""}</b> feita${lista.length > 1 ? "s" : ""} no dia em que o cartão vira (dia ${vs}). Esse dia já conta para a fatura <b>seguinte</b>.${ok ? " Posso mover para você, sem apagar nada." : ""}</p>
+        ${itens}
+        <div style="display:flex;gap:8px;margin-top:12px">${ok ? `<button style="flex:1;padding:12px" onclick="corrAplicar()">Corrigir agora</button>` : ""}<button class="sec" style="flex:1;padding:12px" onclick="corrIgnorar()">Deixar como está</button></div>
+        <p style="margin:8px 0 0;font-size:.8rem;color:#92400e">Só aparece uma vez. Depois de corrigir, mostro o resumo do que mudou.</p></div>`;
+    }
+  }
+  els.forEach(e => { e.innerHTML = html; });
+}
+function corrAplicar() {
+  const lista = acharViraDia().filter(x => !x.motivo);
+  lista.forEach(x => {
+    x.parcelas.forEach(({ m, f }) => {
+      const arr = db.meses[m].fixos, i = arr.indexOf(f); if (i < 0) return;
+      arr.splice(i, 1);
+      garantirMes(somaMes(m, 1), db.meses[m]).fixos.push(f);
+    });
+  });
+  db.correcoes = { ...(db.correcoes || {}), viraDia: "corrigido" };
+  corrResumo = lista.length ? lista.map(x => `• ${esc(String(x.g.desc).replace(/\s*\(\d+\/\d+\)\s*$/, ""))}: fatura ${fmtMes(x.antigo)} → ${fmtMes(x.novo)}`).join("<br>") : "Nada para mover.";
+  salvarDados(); render();
+}
+function corrIgnorar() {
+  db.correcoes = { ...(db.correcoes || {}), viraDia: "ignorado" };
+  salvarDados(); render();
+}
+function corrFechar() { corrResumo = null; render(); }
+const _render9 = render;
+render = function () { _render9(); renderCorrecao(); };
+Object.assign(window, { corrAplicar, corrIgnorar, corrFechar });
+
 </script>
 </body>
 </html>
