@@ -1793,7 +1793,7 @@ function ajCalcular() {
   const renda = Number(info.renda || 0), meta = metaRestante(info);
   const itens = [];
   (info.fixos || []).forEach((f, i) => {
-    if (f.pago) return;
+    if (f.pago || f.adiada) return;
     if (f.cartao && tipoDoFixo(f) === "Assinaturas") return;
     itens.push({ key: "f" + i, nome: f.nome, valor: Number(f.valor || 0), rank: ajRank(f), tipo: tipoDoFixo(f), f });
   });
@@ -1834,6 +1834,8 @@ function renderAjuda() {
     el.textContent = "Posso dar uma sugestão do que pagar agora, o que passar no cartão, quanto deixar de reserva no Pix e o que dá para cortar neste mês.";
     document.getElementById("btnAjuda").textContent = falta > 0.005 ? "Organizar meu mês" : "Ver sugestão para este mês";
   }
+  const _ad = ((db.meses[mesAtual] || {}).fixos || []).filter(f => f.adiada);
+  if (_ad.length) el.insertAdjacentHTML("beforeend", '<div style="margin-top:6px;font-size:.88rem;color:#b45309">⏭ Já fora deste mês (adiadas): ' + _ad.map(f => esc(f.nome) + " para " + fmtMes(f.adiada.para)).join(", ") + ".</div>");
   document.getElementById("btnAjuda").classList.toggle("hidden", AJ.aberto);
   document.getElementById("ajBox").classList.toggle("hidden", !AJ.aberto);
   if (AJ.aberto) renderPlano(c);
