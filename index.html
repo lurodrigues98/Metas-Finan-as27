@@ -397,6 +397,7 @@
           <div>
             <label>Renda do mês (R$)</label>
             <input type="number" step="0.01" id="inpRenda" onchange="salvarRendaMeta()">
+            <small style="display:block;color:#64748b;margin-top:3px">É o mesmo salário do quadro “Dinheiro do mês”. Mudou aqui, muda lá.</small>
           </div>
           <div>
             <label>Quanto quero guardar neste mês (R$)</label>
@@ -4791,10 +4792,10 @@ function atualizarDetSaidas() {
   // editor
   let ed = "";
   if (jtEdit) ed = `<div class="pn"><strong style="font-size:.95rem">Dinheiro de ${fmtMes(mesAtual)}</strong>
-      <label style="font-size:.85rem;font-weight:700;color:#475569">Já tenho na conta (R$)<input type="number" step="0.01" inputmode="decimal" id="jtVal" value="${jtManual ? Number(info.jaTenho) : (Math.round(c.inicio * 100) / 100)}"></label>
-      <label style="font-size:.85rem;font-weight:700;color:#475569">Salário deste mês (R$)<input type="number" step="0.01" inputmode="decimal" id="jtRenda" value="${renda}"></label>
+      <label style="font-size:.85rem;font-weight:700;color:#475569">Salário deste mês (R$)<input type="number" step="0.01" inputmode="decimal" id="jtRenda" value="${renda}"><span style="display:block;font-weight:400;font-size:.8rem;color:#64748b;margin-top:2px">O que entra na sua conta neste mês. É a mesma renda do quadro “Renda e quanto guardar”: se mudar aqui, muda lá.</span></label>
+      <label style="font-size:.85rem;font-weight:700;color:#475569">Já tenho na conta (R$)<input type="number" step="0.01" inputmode="decimal" id="jtVal" value="${jtManual ? Number(info.jaTenho) : (Math.round(c.inicio * 100) / 100)}"><span style="display:block;font-weight:400;font-size:.8rem;color:#64748b;margin-top:2px">${jtManual ? "Você definiu este valor. O automático seria o que sobrou do mês anterior." : "Hoje está automático: vem do que sobrou do mês anterior. Se mudar, vale só para este mês e os seguintes partem dele."}</span></label>
       <div class="ch"><button onclick="jtSalvar()">Salvar</button>${jtManual ? '<button class="sec" onclick="jtAuto()">Voltar ao automático</button>' : ""}<button class="sec" onclick="jtFechar()">Cancelar</button></div>
-      <small style="color:#64748b">${jtManual ? "Você definiu este valor. O automático seria o que sobrou do mês anterior." : "Hoje está automático: vem do que sobrou do mês anterior. Se mudar, vale só para este mês e os seguintes partem dele."}</small></div>` ;
+</div>` ;
   // lista do planejado
   const todasCats = Object.keys(CATS).map(k => ({ k, v: Number((info.orc || {})[k] || 0) }));
   const cats = todasCats.filter(x => x.v > 0).sort((x, y) => y.v - x.v);
@@ -4837,9 +4838,9 @@ function atualizarDetSaidas() {
   const objEd = window._objEd ? `<div class="pn"><label style="font-size:.85rem;font-weight:700;color:#475569">Quanto quero juntar em 12 meses (R$)<input type="number" step="0.01" inputmode="decimal" id="objVal" value="${obj || ""}"></label><div class="ch"><button onclick="objSalvar()">Salvar</button><button class="sec" onclick="objFechar()">Cancelar</button></div></div>` : "";
   el.innerHTML = `<div class="tp">
     <h4 style="margin-top:6px">Dinheiro do mês</h4>
-    <div class="g2"><div class="t ty"><small>Já tenho na conta</small><b>${brl(c.inicio)}</b><i>${legJt}${jtManual ? "" : " (automático)"}</i></div><div class="t tg"><small>Salário</small><b>${brl(renda)}</b><i>o que entra neste mês</i></div></div>
+    <div class="g2"><div class="t ty" style="position:relative"><button class="lp" style="position:absolute;right:8px;top:8px" onclick="jtAbrir()" title="Editar">✏️</button><small>Já tenho na conta</small><b>${brl(c.inicio)}</b><i>${legJt}${jtManual ? "" : " (automático)"}</i></div><div class="t tg" style="position:relative"><button class="lp" style="position:absolute;right:8px;top:8px" onclick="jtAbrir()" title="Editar">✏️</button><small>Salário</small><b>${brl(renda)}</b><i>o que entra neste mês</i></div></div>
     <div class="tot"><span>Tenho para o mês<small>conta + salário</small></span><b>${brl(tenho)}</b></div>
-    <button class="lk" onclick="jtAbrir()">✏️ Mudar o que já tenho na conta</button>${ed}
+    <button class="lk" onclick="jtAbrir()">✏️ Mudar salário e o que já tenho na conta</button>${ed}
     <h4>Contas e gastos</h4>
     <div class="g2"><div class="t tb"><small>Contas fixas</small><b>${brl(c.fixos)}</b><i>tudo que vence neste mês</i></div><div class="t ${sobra < 0 ? "tr" : "tg"}"><small>Sobra</small><b style="color:${cor(sobra)}">${brl(sobra)}</b><i>tenho para o mês − contas fixas</i></div></div>
     ${adiadas > 0 ? `<small style="display:block;margin-top:6px;color:#b45309">⏭ Não entram: ${brl(adiadas)} de contas adiadas para outro mês.</small>` : ""}
@@ -4944,7 +4945,7 @@ function objSalvar() {
 }
 Object.assign(window, { jtAbrir, jtFechar, jtSalvar, jtAuto, plAbrir, plFechar, plSalvar, plComoPagar, plSetForma, plSetCartao, plCorrigirDatas, plSemana, objEditar, objFechar, objSalvar });
 // ===== Atualização automática =====
-const APP_VER = "2026-12-15-108";
+const APP_VER = "2026-12-15-109";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
