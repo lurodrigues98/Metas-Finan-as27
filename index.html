@@ -239,6 +239,7 @@ body{background:#c7ccff}
 #listaContas>.card{border:0}
 #btnNovaFixa{margin-top:12px;border-radius:99px;padding:13px}
 .hidden{display:none!important}
+#listaFixos .item.gi>div:last-child{flex-wrap:wrap;max-width:100%;row-gap:6px;gap:6px}#listaFixos .item.gi button{padding-left:9px!important;padding-right:9px!important}#listaFixos .item.gi .v{font-size:1rem}
 </style>
 </head>
 <body>
@@ -850,6 +851,8 @@ const CORES = {
   viagem: "#0e7490"
 };
 const TIPOS_FIXO = ["Guardar", "Telefone", "Aluguel", "Carro", "Empresário", "Cartão de crédito", "Assinaturas", "Empréstimos", "Financiamento", "Seguro", "Compras online", "Outros"];
+const COR_T = {"Guardar":"#0891b2","Telefone":"#0ea5e9","Aluguel":"#16a34a","Carro":"#dc2626","Empresário":"#475569","Cartão de crédito":"#0f766e","Assinaturas":"#db2777","Empréstimos":"#92400e","Financiamento":"#2563eb","Seguro":"#ea580c","Compras online":"#65a30d","Outros":"#a16207","Outras contas":"#64748b"};
+let fixosPagasAberto = false;
 const EMO_T = {"Guardar":"💰","Telefone":"📱","Aluguel":"🏠","Carro":"🚗","Empresário":"💼","Cartão de crédito":"💳","Assinaturas":"🎬","Empréstimos":"🏦","Financiamento":"🏠","Seguro":"🛡️","Compras online":"🛒","Outros":"✨","Outras contas":"📦"};
 const CARTOES = {
   "Nubank": "#820ad1",
@@ -2273,11 +2276,12 @@ function htmlGastosPorDia(lista) {
   lista.forEach(([g, i]) => { const k = g.data || "sem data"; (por[k] = por[k] || []).push([g, i]); });
   return Object.keys(por).sort((a, b) => b.localeCompare(a)).map(k => {
     const arr = por[k], tot = arr.reduce((x, [g]) => x + Number(g.valor || 0), 0);
-    return `<div id="gd_${k}" style="margin:10px 0 0"><div style="display:flex;justify-content:space-between;font-weight:800;font-size:.95rem;color:#1e1b4b;background:${k === diaSel ? "#c7d2fe" : "#fff7e0"};border-radius:10px;padding:8px 10px"><span>${k === "sem data" ? k : fmtData(k)}</span><span>${brl(tot)}</span></div>` +
+    const _hoje = k === hojeISO();
+    return `<div id="gd_${k}" style="margin:12px 0 0;background:#fff;border:2.5px solid #0ea5e9;border-radius:18px;overflow:hidden;${(k === diaSel || _hoje) ? "box-shadow:0 0 0 3px #0ea5e955;" : ""}"><div style="display:flex;justify-content:space-between;gap:8px;font-weight:800;font-size:.95rem;color:#fff;background:#0ea5e9;padding:9px 12px"><span>${_hoje ? "⭐ Hoje · " : ""}${k === "sem data" ? k : fmtData(k)}</span><span>${brl(tot)}</span></div><div style="padding:0 12px 4px">` +
       arr.map(([g, i]) => `<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 8px;padding:10px 0;border-bottom:1px solid #f1f5f9">
         <span style="min-width:0;flex:1 1 90px;display:flex;align-items:center;gap:4px">${seloMarca(g.desc, g.cartao) || iconeCat(g.cat, g.sub)}<span style="min-width:0;overflow-wrap:anywhere"><strong>${esc(g.desc)}</strong>${g.obs ? ' <i style="font-weight:400;color:#64748b">— ' + esc(g.obs) + "</i>" : ""}<small style="display:block;color:#64748b">${nomeCat(g.cat)}${g.forma ? " · " + nomeForma(g.forma) : ""}${g.cartao ? " " + badgeCartao(g.cartao) : ""}</small></span></span>
         <span style="display:flex;gap:6px;align-items:center;margin-left:auto"><strong class="v">${brl(g.valor)}</strong><button class="sec" style="width:auto;padding:6px 9px;font-size:.9rem" onclick="editarGasto('${mesAtual}', ${i})">✏️</button><button class="danger" onclick="remGasto(${i})">X</button></span>
-      </div>`).join("") + "</div>";
+      </div>`).join("") + "</div></div>";
   }).join("");
 }
 function htmlGastosPorCategoria(lista) {
@@ -2640,16 +2644,31 @@ function htmlFixos(info) {
   fixos.forEach((f, i) => { (grupos[tipoDoFixo(f)] = grupos[tipoDoFixo(f)] || []).push(i); });
   const ordem = [...TIPOS_FIXO, "Outras contas"].filter(t => grupos[t]);
   return ordem.map(t => {
-    const idxs = grupos[t];
+    const todos = grupos[t];
+    const movePaga = i => !!fixos[i].pago && !fixos[i].guarda && t !== "Cartão de crédito";
+    const idxs = todos.filter(i => !movePaga(i));
+    if (!idxs.length) return "";
     const tot = idxs.reduce((s, i) => s + vf(fixos[i]), 0);
-    return `
-      <div style="display:flex;justify-content:space-between;align-items:center;margin:14px 0 4px;padding-bottom:4px;border-bottom:2px solid #e2e8f0;font-weight:800;color:#334155">
-        <span>${EMO_T[t] || ""} ${t === "Guardar" ? "Guardar primeiro" : t}${t === "Financiamento" ? ' <small style="font-weight:600;color:#64748b">total por mês</small>' : ""}</span><span>${brl(tot)}</span>
+    const cor = COR_T[t] || "#64748b";
+    return `<div style="margin:12px 0 0;background:#fff;border:2.5px solid ${cor};border-radius:18px;overflow:hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 12px;background:${cor};color:#fff;font-weight:800">
+        <span>${EMO_T[t] || ""} ${t === "Guardar" ? "Guardar primeiro" : t}${t === "Financiamento" ? ' <small style="font-weight:600;color:#ffffffcc">total por mês</small>' : ""}</span><span>${brl(tot)}</span>
       </div>
-      ${t === "Cartão de crédito" ? htmlCartoesAgrupados(fixos, idxs) : idxs.map(i => htmlItemFixo(fixos[i], i)).join("")}${t === "Guardar" ? (() => { const g = idxs.filter(i => fixos[i].pago).reduce((x, i) => x + Number(fixos[i].valor || 0), 0); const pc = tot > 0 ? Math.round(g / tot * 100) : 0; const naoV = idxs.filter(i => fixos[i].naoGuardei && !fixos[i].pago).reduce((x, i) => x + Number(fixos[i].valor || 0), 0); const pn = tot > 0 ? Math.round(naoV / tot * 100) : 0; const linhasG = idxs.filter(i => fixos[i].pago || fixos[i].naoGuardei).map(i => fixos[i].pago ? `<span style="color:#15803d;font-weight:700">✓ ${esc(fixos[i].nome)} ${brl(fixos[i].valor)}</span>` : `<span style="color:#b91c1c;font-weight:700">✕ ${esc(fixos[i].nome)} ${brl(fixos[i].valor)} não guardada</span>`).join(" · "); return `<div style="margin:10px 0;padding:14px;border-radius:14px;background:#f8fafc;border:1px solid #e2e8f0;color:#334155"><small style="display:block;color:#64748b;font-weight:700">GUARDADO ESTE MÊS</small><div style="font-size:1.12rem;margin:4px 0 8px"><b>${brl(g)}</b> de ${brl(tot)}</div><div style="height:10px;border-radius:99px;background:#e2e8f0;overflow:hidden;display:flex"><div style="height:100%;width:${pc}%;background:#16a34a"></div><div style="height:100%;width:${pn}%;background:#dc2626"></div></div>${linhasG ? `<div style="margin-top:8px;font-size:.92rem;line-height:1.5">${linhasG}</div>` : ""}</div>` + [...new Set(idxs.map(i => fixos[i].guarda && fixos[i].guarda.inv).filter(Boolean))].map(id => { const x = (db.invest || []).find(y => y.id === id); if (!x) return ""; const at = atualDe(x), ap = num(x.aplicado), g = at - ap; return `<div style="margin:10px 0;padding:14px;border-radius:14px;background:#ecfdf5;border:1px solid #bbf7d0;color:#166534"><b>📈 ${esc(x.nome)}</b><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px"><div><small style="display:block;font-weight:700">APLICADO</small><b>${brl(ap)}</b></div><div><small style="display:block;font-weight:700">HOJE</small><b>${brl(at)}</b></div><div><small style="display:block;font-weight:700">${g >= 0 ? "RENDEU" : "VARIOU"}</small><b>${brl(g)}</b></div></div>${num(x.cdi) > 0 ? `<small style="display:block;margin-top:8px">Rende ${num(x.cdi)}% do CDI (estimativa)</small>` : ""}</div>`; }).join("") + htmlReservaEmerg(info); })() : ""}`;
-  }).join("");
+      <div style="padding:2px 12px 8px">
+      ${t === "Cartão de crédito" ? htmlCartoesAgrupados(fixos, idxs) : idxs.map(i => htmlItemFixo(fixos[i], i)).join("")}${t === "Guardar" ? (() => { const g = idxs.filter(i => fixos[i].pago).reduce((x, i) => x + Number(fixos[i].valor || 0), 0); const pc = tot > 0 ? Math.round(g / tot * 100) : 0; const naoV = idxs.filter(i => fixos[i].naoGuardei && !fixos[i].pago).reduce((x, i) => x + Number(fixos[i].valor || 0), 0); const pn = tot > 0 ? Math.round(naoV / tot * 100) : 0; const linhasG = idxs.filter(i => fixos[i].pago || fixos[i].naoGuardei).map(i => fixos[i].pago ? `<span style="color:#15803d;font-weight:700">✓ ${esc(fixos[i].nome)} ${brl(fixos[i].valor)}</span>` : `<span style="color:#b91c1c;font-weight:700">✕ ${esc(fixos[i].nome)} ${brl(fixos[i].valor)} não guardada</span>`).join(" · "); return `<div style="margin:10px 0;padding:14px;border-radius:14px;background:#f8fafc;border:1px solid #e2e8f0;color:#334155"><small style="display:block;color:#64748b;font-weight:700">GUARDADO ESTE MÊS</small><div style="font-size:1.12rem;margin:4px 0 8px"><b>${brl(g)}</b> de ${brl(tot)}</div><div style="height:10px;border-radius:99px;background:#e2e8f0;overflow:hidden;display:flex"><div style="height:100%;width:${pc}%;background:#16a34a"></div><div style="height:100%;width:${pn}%;background:#dc2626"></div></div>${linhasG ? `<div style="margin-top:8px;font-size:.92rem;line-height:1.5">${linhasG}</div>` : ""}</div>` + [...new Set(idxs.map(i => fixos[i].guarda && fixos[i].guarda.inv).filter(Boolean))].map(id => { const x = (db.invest || []).find(y => y.id === id); if (!x) return ""; const at = atualDe(x), ap = num(x.aplicado), g = at - ap; return `<div style="margin:10px 0;padding:14px;border-radius:14px;background:#ecfdf5;border:1px solid #bbf7d0;color:#166534"><b>📈 ${esc(x.nome)}</b><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px"><div><small style="display:block;font-weight:700">APLICADO</small><b>${brl(ap)}</b></div><div><small style="display:block;font-weight:700">HOJE</small><b>${brl(at)}</b></div><div><small style="display:block;font-weight:700">${g >= 0 ? "RENDEU" : "VARIOU"}</small><b>${brl(g)}</b></div></div>${num(x.cdi) > 0 ? `<small style="display:block;margin-top:8px">Rende ${num(x.cdi)}% do CDI (estimativa)</small>` : ""}</div>`; }).join("") + htmlReservaEmerg(info); })() : ""}</div></div>`;
+  }).join("") + (() => {
+    const pg = [];
+    fixos.forEach((f, i) => { if (f.pago && !f.guarda && tipoDoFixo(f) !== "Cartão de crédito") pg.push(i); });
+    if (!pg.length) return "";
+    const totP = pg.reduce((s, i) => s + Number(fixos[i].valor || 0), 0);
+    return `<div style="margin:12px 0 0;background:#fff;border:2.5px solid #7c3aed;border-radius:18px;overflow:hidden">
+      <div onclick="togglePagasFixos()" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 12px;background:#7c3aed;color:#fff;font-weight:800"><span>✅ Pagas</span><span>${brl(totP)} ${fixosPagasAberto ? "▲" : "▼"}</span></div>` +
+      (fixosPagasAberto ? `<div style="padding:2px 12px 8px">` + pg.map(i => { const tp = tipoDoFixo(fixos[i]); return `<div style="margin-top:8px;font-size:.78rem;font-weight:800;color:${COR_T[tp] || "#64748b"}">${EMO_T[tp] || ""} ${tp}</div>` + htmlItemFixo(fixos[i], i); }).join("") + `</div>` : `<div onclick="togglePagasFixos()" style="cursor:pointer;padding:10px 12px;font-size:.88rem;color:#475569">${pg.length} ${pg.length === 1 ? "conta paga" : "contas pagas"}. Toque para abrir.</div>`) + `</div>`;
+  })();
 }
 
+function togglePagasFixos() { fixosPagasAberto = !fixosPagasAberto; render(); }
+window.togglePagasFixos = togglePagasFixos;
 function lerVira() {
   const v = parseInt(document.getElementById("cartaoVira").value);
   return v >= 1 && v <= 31 ? v : 0;
@@ -5206,7 +5225,7 @@ function objSalvar() {
 }
 Object.assign(window, { jtAbrir, jtFechar, jtSalvar, jtAuto, plAbrir, plFechar, plSalvar, plComoPagar, plSetForma, plSetCartao, plCorrigirDatas, plSemana, objEditar, objFechar, objSalvar });
 // ===== Atualização automática =====
-const APP_VER = "2026-12-16-131";
+const APP_VER = "2026-12-16-132";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
