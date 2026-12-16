@@ -830,7 +830,8 @@ const CATS = {
   carro: "🚗 Carro / Estac. / Pedágio / Lava Jato",
   moradia: "🏠 Moradia",
   pet: "🐶 Pet",
-  viagem: "🧳 Viagem"
+  viagem: "🧳 Viagem",
+  enviei: "💸 Enviei dinheiro"
 };
 const CORES = {
   mercado: "#16a34a",
@@ -848,7 +849,8 @@ const CORES = {
   carro: "#0f766e",
   moradia: "#b45309",
   pet: "#ea580c",
-  viagem: "#0e7490"
+  viagem: "#0e7490",
+  enviei: "#0d9488"
 };
 const TIPOS_FIXO = ["Guardar", "Telefone", "Aluguel", "Carro", "Empresário", "Cartão de crédito", "Assinaturas", "Empréstimos", "Financiamento", "Seguro", "Compras online", "Outros"];
 const COR_T = {"Guardar":"#0891b2","Telefone":"#0ea5e9","Aluguel":"#16a34a","Carro":"#dc2626","Empresário":"#475569","Cartão de crédito":"#0f766e","Assinaturas":"#db2777","Empréstimos":"#92400e","Financiamento":"#2563eb","Seguro":"#ea580c","Compras online":"#65a30d","Outros":"#a16207","Outras contas":"#64748b"};
@@ -1394,6 +1396,16 @@ function seloMarca(...ts) {
 function nomeCat(k) { return CATS[k] || k; }
 function corCat(k) { return CORES[k] || "#64748b"; }
 const SUBS = {
+  enviei: [
+    ["familia", "👨‍👩‍👧", "Família", /^$/],
+    ["filho", "👶", "Filho(a) / Pensão", /^$/],
+    ["amigo", "🤝", "Amigo(a)", /^$/],
+    ["casal", "💑", "Namorado(a) / Cônjuge", /^$/],
+    ["mesada", "🪙", "Mesada", /^$/],
+    ["emprestimo", "🔁", "Empréstimo", /^$/],
+    ["ajuda", "🆘", "Ajuda", /^$/],
+    ["servico", "🧹", "Serviço (diarista…)", /^$/]
+  ],
   saude: [
     ["academia", "🏋️", "Academia", /academia|smart\s?fit|blue\s?fit|crossfit|muscula/i],
     ["personal", "💪", "Personal", /personal/i],
@@ -1519,7 +1531,7 @@ function normalizarDb(obj) {
 let db = dadosIniciais();
 let mesAtual = mesCorrente();
 
-const PESOS = {mercado:.25,alimfora:.08,padaria:.04,compras:.08,farmacia:.04,gasolina:.10,ifood:.08,lazer:.08,outros:.05,saude:.06,transporte:.07,assinaturas:.03,carro:.08,moradia:.03,pet:.02,viagem:.03};
+const PESOS = {mercado:.25,alimfora:.08,padaria:.04,compras:.08,farmacia:.04,gasolina:.10,ifood:.08,lazer:.08,outros:.05,saude:.06,transporte:.07,assinaturas:.03,carro:.08,moradia:.03,pet:.02,viagem:.03,enviei:0};
 function nomesCartoes() {
   const ex = (db.contas || []).filter(c => c.tipo !== "pix").map(c => c.nome);
   return [...new Set([...Object.keys(CARTOES), ...ex])];
@@ -2284,6 +2296,11 @@ function htmlGastosPorDia(lista) {
       </div>`).join("") + "</div></div>";
   }).join("");
 }
+function resumoPessoas(arr) {
+  const m = {};
+  arr.forEach(([g]) => { const n = String(g.desc || "").trim(); const k = n.toLowerCase(); (m[k] = m[k] || { n, t: 0 }).t += Number(g.valor || 0); });
+  return '<div style="display:flex;flex-wrap:wrap;gap:6px;padding:2px 0 10px">' + Object.values(m).sort((a, b) => b.t - a.t).map(p => `<span style="background:#ccfbf1;color:#0f766e;border-radius:99px;padding:5px 11px;font-size:.85rem;font-weight:800">${esc(p.n)} ${brl(p.t)}</span>`).join("") + "</div>";
+}
 function htmlGastosPorCategoria(lista) {
   const por = {};
   lista.forEach(([g, i]) => { const k = g.cat || "outros"; (por[k] = por[k] || []).push([g, i]); });
@@ -2296,6 +2313,7 @@ function htmlGastosPorCategoria(lista) {
         <div style="min-width:0;display:flex;align-items:center;gap:6px"><span>${iconeCat0(k)}</span><div style="min-width:0"><strong style="font-size:1.2rem;overflow-wrap:anywhere">${esc(nomeCat(k).replace(/^[^A-Za-z0-9\s]+\s*/, ""))}</strong><small style="display:block;color:#334155">${arr.length} ${arr.length === 1 ? "gasto" : "gastos"}</small></div></div>
         <strong class="v" style="font-size:1.25rem;flex:none">${brl(tot)}</strong>
       </div>
+      ${k === "enviei" ? resumoPessoas(arr) : ""}
       ${arr.map(([g, i]) => `<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 8px;padding:10px 0;border-top:1px solid #f1f5f9">
         <span style="min-width:0;flex:1 1 80px;overflow-wrap:anywhere"><span style="font-size:1.1rem;font-weight:600;color:#0f172a">${esc(g.desc)}</span><small style="display:block;color:#334155">${[g.sub ? nomeSub(g.cat, g.sub) : "", g.data ? fmtData(g.data) : "", g.forma ? nomeForma(g.forma) : ""].filter(Boolean).join(" · ")}${g.forma === "credito" && g.cartao ? ' <span style="display:inline-block;background:#f3e8ff;color:#6b21a8;border-radius:99px;padding:1px 9px;font-size:.78rem;font-weight:800;margin-left:2px">' + esc(g.cartao) + '</span>' : ""}</small></span>
         <span style="display:flex;gap:6px;align-items:center;margin-left:auto"><strong class="v" style="font-size:1.1rem">${brl(g.valor)}</strong>${`<button class="sec" style="width:auto;padding:6px 9px;font-size:.9rem" onclick="editarGasto('${mesAtual}', ${i})">✏️</button>`}<button class="danger" style="padding:6px 10px;font-size:.9rem" onclick="remGasto(${i})">X</button></span>
@@ -5225,7 +5243,7 @@ function objSalvar() {
 }
 Object.assign(window, { jtAbrir, jtFechar, jtSalvar, jtAuto, plAbrir, plFechar, plSalvar, plComoPagar, plSetForma, plSetCartao, plCorrigirDatas, plSemana, objEditar, objFechar, objSalvar });
 // ===== Atualização automática =====
-const APP_VER = "2026-12-16-132";
+const APP_VER = "2026-12-16-133";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
@@ -5625,6 +5643,7 @@ Object.assign(window, { corrAplicar, corrIgnorar, corrFechar });
 // ===== v115: janelinha "Adicionar gasto", visual lilás, planejado em Fixos =====
 (function () {
   const OPC = {
+    enviei: [["","Família","👨‍👩‍👧","familia"],["","Filho(a) / Pensão","👶","filho"],["","Amigo(a)","🤝","amigo"],["","Namorado(a) / Cônjuge","💑","casal"],["","Mesada","🪙","mesada"],["","Empréstimo","🔁","emprestimo"],["","Ajuda","🆘","ajuda"],["","Serviço (diarista…)","🧹","servico"]],
     mercado: [["carrefour","Carrefour"],["assai","Assaí"],["atacadao","Atacadão"],["dia","Dia"],["big","Big"],["condor","Condor"],["samsclub","Sam's Club"],["","Feira","🥬"],["","Açougue","🥩"],["padaria","Padaria"],["","Mercadinho","🏪"]],
     alimfora: [["outback","Outback"],["madero","Madero"],["cocobambu","Coco Bambu"],["habibs","Habib's"],["mcdonalds","McDonald's"],["burgerking","Burger King"],["subway","Subway"],["popeyes","Popeyes"],["bobs","Bob's"],["pizzahut","Pizza Hut"],["spoleto","Spoleto"],["giraffas","Giraffas"],["dominos","Domino's"],["cacaushow","Cacau Show"],["kopenhagen","Kopenhagen"],["","Restaurante","🍽️"]],
     padaria: [["casapao","Casa do Pão de Queijo"],["padaria","Padaria"],["starbucks","Starbucks"],["chiquinho","Chiquinho"],["reidomate","Rei do Mate"],["baciodilatte","Bacio di Latte"],["havanna","Havanna"],["","Café","☕"],["","Lanchonete","🥪"],["","Salgado","🥟"]],
@@ -5683,7 +5702,7 @@ Object.assign(window, { corrAplicar, corrIgnorar, corrFechar });
     return m;
   }
   function stash() {
-    ["wzV:valor", "wzD:data", "wzN:nota", "wzVira:vira", "wzVenc:venc", "wzPar:nparc", "wzCO:outroCartao"].forEach(p => { const [id, k] = p.split(":"), e = $w(id); if (e) wz[k] = e.value; });
+    ["wzP:pessoa", "wzV:valor", "wzD:data", "wzN:nota", "wzVira:vira", "wzVenc:venc", "wzPar:nparc", "wzCO:outroCartao"].forEach(p => { const [id, k] = p.split(":"), e = $w(id); if (e) wz[k] = e.value; });
   }
   function box() { return $w("wzS"); }
   function wzR() {
@@ -5719,6 +5738,7 @@ Object.assign(window, { corrAplicar, corrIgnorar, corrFechar });
       const m = wzMarca(wz.desc);
       S.innerHTML = head(esc(wz.desc), catNome(wz.cat), "Voltar", "wzVoltar()") +
         '<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">' + icoHtml("", wz.emo || catEmo(wz.cat), wz.desc) + '<div style="flex:1"><label for="wzV">Valor (R$)</label><input type="number" step="0.01" inputmode="decimal" id="wzV" value="' + esc(wz.valor) + '" placeholder="0,00" style="font-size:1.3rem;font-weight:800"></div></div>' +
+        (wz.cat === "enviei" ? '<label for="wzP">Quem recebeu? (opcional)</label><input type="text" id="wzP" value="' + esc(wz.pessoa) + '" placeholder="Ex: Mãe" style="margin-bottom:6px" autocomplete="off">' + pessoasChips() : "") +
         '<label for="wzD">Data do gasto</label><input type="date" id="wzD" value="' + esc(wz.data) + '" style="margin-bottom:12px">' +
         '<label>Como pagou</label><div class="wzg" style="grid-template-columns:repeat(3,1fr)">' +
         tile('<span class="wzic">⚡</span>', "Pix", "wzForma('pix')", wz.forma === "pix") + tile('<span class="wzic">🏧</span>', "Cartão de débito", "wzForma('debito')", wz.forma === "debito") + tile('<span class="wzic">💳</span>', "Cartão de crédito", "wzForma('credito')", wz.forma === "credito") + '</div>' +
@@ -5733,6 +5753,14 @@ Object.assign(window, { corrAplicar, corrIgnorar, corrFechar });
     const ico = m ? _selo(m) : '<span class="logo" style="background:' + corCartao(n) + ';color:#fff">' + esc(n.slice(0, 2)) + '</span>';
     return tile(ico, n, "wzCartao(" + i + ")", wz.cartao === n);
   }
+  function pessoasChips() {
+    const tiles = new Set(OPC.enviei.map(o => _norm(o[1])));
+    const lista = [...usos("enviei").values()].filter(e => !tiles.has(_norm(e.d))).sort((a, b) => b.n - a.n).slice(0, 6);
+    if (!lista.length) return '<div style="margin-bottom:12px"></div>';
+    window.__wzPes = lista.map(e => e.d);
+    return '<div style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px">' + lista.map((e, i) => '<span class="cchip" style="cursor:pointer" onclick="wzPessoa(' + i + ')">' + esc(e.d) + '</span>').join("") + '</div>';
+  }
+  function pessoa(i) { const e = $w("wzP"); if (e) { e.value = (window.__wzPes || [])[i] || ""; wz.pessoa = e.value; } }
   function payBlock() {
     const B = $w("wzPay"); if (!B) return;
     let h = "";
@@ -5756,7 +5784,7 @@ Object.assign(window, { corrAplicar, corrIgnorar, corrFechar });
   function abrir(o) {
     o = o || {};
     if (typeof cancelarEdicao === "function" && typeof _edit !== "undefined" && _edit) cancelarEdicao();
-    Object.assign(wz, { step: "cat", cat: "", tipo: "", desc: "", sub: "", emo: "🏷️", q: "", valor: "", nota: "", passeio: 0, parc: false, nparc: 2, vira: "", venc: "", outroCartao: "", forma: o.forma || "pix", cartao: o.cartao || "", data: ($w("gastoData") && $w("gastoData").value) || hojeISO() });
+    Object.assign(wz, { pessoa: "", step: "cat", cat: "", tipo: "", desc: "", sub: "", emo: "🏷️", q: "", valor: "", nota: "", passeio: 0, parc: false, nparc: 2, vira: "", venc: "", outroCartao: "", forma: o.forma || "pix", cartao: o.cartao || "", data: ($w("gastoData") && $w("gastoData").value) || hojeISO() });
     $w("wzO").classList.remove("off"); document.body.style.overflow = "hidden";
     wzR();
   }
@@ -5802,7 +5830,7 @@ Object.assign(window, { corrAplicar, corrIgnorar, corrFechar });
     const v = parseFloat(wz.valor);
     if (!(v > 0)) { aviso("Preencha a descrição e o valor."); return; }
     const sel = $w("gastoCartao");
-    $w("gastoDesc").value = wz.desc; $w("gastoValor").value = v; $w("gastoData").value = wz.data || hojeISO();
+    $w("gastoDesc").value = (wz.cat === "enviei" && (wz.pessoa || "").trim()) ? wz.pessoa.trim() : wz.desc; $w("gastoValor").value = v; $w("gastoData").value = wz.data || hojeISO();
     $w("gastoCat").value = wz.catReal || wz.cat; $w("gastoSub").value = wz.sub || "";
     $w("gastoForma").value = wz.forma; $w("gastoObs").value = (wz.nota || "").trim();
     atualizarCredito();
@@ -5829,7 +5857,7 @@ Object.assign(window, { corrAplicar, corrIgnorar, corrFechar });
     document.body.appendChild(o);
   }
   montar();
-  Object.assign(window, { wzAbrir: abrir, wzFechar: fechar, wzVoltar: voltar, wzCat: cat, wzAba: aba, wzTipo: tipo, wzPick: pick, wzUsado: usado, wzOutro: outro, wzQ: q, wzSug: sug, wzUsarQ: usarQ, wzForma: forma, wzCartao: cartao, wzParc: parc, wzSalvar: salvar, wzVoz: () => { $w("gastoFormOld").classList.remove("hidden"); iniciarVoz(); }, wzForm: () => $w("gastoFormOld").classList.toggle("hidden") });
+  Object.assign(window, { wzAbrir: abrir, wzFechar: fechar, wzVoltar: voltar, wzCat: cat, wzPessoa: pessoa, wzAba: aba, wzTipo: tipo, wzPick: pick, wzUsado: usado, wzOutro: outro, wzQ: q, wzSug: sug, wzUsarQ: usarQ, wzForma: forma, wzCartao: cartao, wzParc: parc, wzSalvar: salvar, wzVoz: () => { $w("gastoFormOld").classList.remove("hidden"); iniciarVoz(); }, wzForm: () => $w("gastoFormOld").classList.toggle("hidden") });
 
   // Planejado do mês: sai do topo (todas as abas) e vai para a aba Fixos
   try { const mc = $w("saidasDet").closest(".card"), tf = $w("tabFixos"); if (mc && tf) { mc.id = "cardMes"; tf.insertBefore(mc, tf.firstChild); } } catch (e) {}
