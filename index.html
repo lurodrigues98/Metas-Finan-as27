@@ -224,6 +224,21 @@ header{background:linear-gradient(135deg,#4f46e5,#6366f1)}
 .wzs .logo{width:50px!important;height:50px!important;min-width:50px;margin:0!important;border-radius:12px!important;border:0!important;box-shadow:0 1px 4px rgba(0,0,0,.18);flex:none}
 
 </style>
+<style id="lilas2">
+body{background:#c7ccff}
+.card,.sq{background:#fff;border:2.5px solid #6366f1;border-radius:18px;box-shadow:0 2px 8px rgba(30,27,75,.12)}
+.card[data-t="0"]{border-color:#4f46e5}.card[data-t="1"]{border-color:#6366f1}.card[data-t="2"]{border-color:#818cf8}.card[data-t="3"]{border-color:#a5b4fc}
+.sq{padding:14px;margin-bottom:12px}.sq>.tp{margin:0}.sq h4{margin-top:0!important}
+#saidasDet>.sq:nth-child(1){border-color:#4f46e5}#saidasDet>.sq:nth-child(2){border-color:#6366f1}
+#saidasDet2>.sq:nth-child(1){border-color:#a5b4fc}#saidasDet2>.sq:nth-child(2){border-color:#4f46e5}
+#cardMes{background:none!important;border:0!important;box-shadow:none!important;padding:0!important;margin:0!important}
+#cardMes:empty{display:none}
+#cardDia{display:none}
+.mesbar{border:2.5px solid #4f46e5}
+#listaContas>.card{border:0}
+#btnNovaFixa{margin-top:12px;border-radius:99px;padding:13px}
+.hidden{display:none!important}
+</style>
 </head>
 <body>
 <header>
@@ -2208,7 +2223,7 @@ function render() {
   }).join("");
   const _resto = gastosF.filter(([g]) => !_ehCt(g));
   document.getElementById("listaGastos").innerHTML = gastosF.length
-    ? htmlSeletorVisao() + (gVisao === "cat" ? htmlGastosPorCategoria(gastosF) : _blocosCt + (_blocosCt && _resto.length ? '<div style="margin:14px 0 2px;font-weight:800;color:#334155;border-bottom:2px solid #e2e8f0;padding-bottom:4px">Pix, débito e outros</div>' : "") + htmlGastosPorCategoria(_resto))
+    ? htmlSeletorVisao() + (gVisao === "dia" ? htmlGastosPorDia(gastosF) : gVisao === "cat" ? htmlGastosPorCategoria(gastosF) : _blocosCt + (_blocosCt && _resto.length ? '<div style="margin:14px 0 2px;font-weight:800;color:#334155;border-bottom:2px solid #e2e8f0;padding-bottom:4px">Pix, débito e outros</div>' : "") + htmlGastosPorCategoria(_resto))
     : '<p style="color:#64748b;font-size:.88rem;margin:0">' + (gastos.length ? "Nenhum gasto encontrado com esse filtro." : "Nenhum gasto do dia a dia lançado neste mês.") + '</p>';
 
   document.getElementById("totalFixosLbl").textContent = brl(calc.fixos);
@@ -2220,12 +2235,24 @@ function render() {
   document.getElementById("listaFixos").innerHTML = htmlFixos(info);
 }
 
-let gVisao = "cat";
-try { if (localStorage.getItem("fin_gvisao") === "cartao") gVisao = "cartao"; } catch (e) {}
+let gVisao = "dia";
+try { const _gv = localStorage.getItem("fin_gvisao"); if (_gv === "cartao" || _gv === "cat" || _gv === "dia") gVisao = _gv; } catch (e) {}
 function setVisaoGastos(v) { gVisao = v; try { localStorage.setItem("fin_gvisao", v); } catch (e) {} render(); }
 function htmlSeletorVisao() {
-  const b = (v, n) => `<button onclick="setVisaoGastos('${v}')" style="flex:1;width:auto;padding:10px;border-radius:9px;font-size:.95rem;${gVisao === v ? "background:#4f46e5;color:#fff" : "background:transparent;color:#475569"}">${n}</button>`;
-  return `<div style="display:flex;gap:4px;background:#e2e8f0;border-radius:12px;padding:4px;margin:4px 0 8px">${b("cat", "Por categoria")}${b("cartao", "Por cartão")}</div>`;
+  const b = (v, n) => `<button onclick="setVisaoGastos('${v}')" style="flex:1;width:auto;padding:10px 4px;border-radius:9px;font-size:.9rem;${gVisao === v ? "background:#4f46e5;color:#fff" : "background:transparent;color:#475569"}">${n}</button>`;
+  return `<div style="display:flex;gap:4px;background:#e2e8f0;border-radius:12px;padding:4px;margin:4px 0 8px">${b("dia", "Por dia")}${b("cat", "Por categoria")}${b("cartao", "Por cartão")}</div>`;
+}
+function htmlGastosPorDia(lista) {
+  const por = {};
+  lista.forEach(([g, i]) => { const k = g.data || "sem data"; (por[k] = por[k] || []).push([g, i]); });
+  return Object.keys(por).sort((a, b) => b.localeCompare(a)).map(k => {
+    const arr = por[k], tot = arr.reduce((x, [g]) => x + Number(g.valor || 0), 0);
+    return `<div id="gd_${k}" style="margin:10px 0 0"><div style="display:flex;justify-content:space-between;font-weight:800;font-size:.95rem;color:#1e1b4b;background:${k === diaSel ? "#c7d2fe" : "#fff7e0"};border-radius:10px;padding:8px 10px"><span>${k === "sem data" ? k : fmtData(k)}</span><span>${brl(tot)}</span></div>` +
+      arr.map(([g, i]) => `<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 8px;padding:10px 0;border-bottom:1px solid #f1f5f9">
+        <span style="min-width:0;flex:1 1 90px;display:flex;align-items:center;gap:4px">${seloMarca(g.desc, g.cartao) || iconeCat(g.cat, g.sub)}<span style="min-width:0;overflow-wrap:anywhere"><strong>${esc(g.desc)}</strong>${g.obs ? ' <i style="font-weight:400;color:#64748b">— ' + esc(g.obs) + "</i>" : ""}<small style="display:block;color:#64748b">${nomeCat(g.cat)}${g.forma ? " · " + nomeForma(g.forma) : ""}${g.cartao ? " " + badgeCartao(g.cartao) : ""}</small></span></span>
+        <span style="display:flex;gap:6px;align-items:center;margin-left:auto"><strong class="v">${brl(g.valor)}</strong><button class="sec" style="width:auto;padding:6px 9px;font-size:.9rem" onclick="editarGasto('${mesAtual}', ${i})">✏️</button><button class="danger" onclick="remGasto(${i})">X</button></span>
+      </div>`).join("") + "</div>";
+  }).join("");
 }
 function htmlGastosPorCategoria(lista) {
   const por = {};
@@ -3129,6 +3156,7 @@ function selecionarDia(iso) {
   diaSel = diaSel === iso ? "" : iso;
   if (diaSel) document.getElementById("gastoData").value = iso;
   render();
+  if (diaSel) setTimeout(() => { const e = document.getElementById("gd_" + diaSel); if (e) e.scrollIntoView({ behavior: "smooth", block: "center" }); }, 60);
 }
 
 function mediaDiaCal(info) {
@@ -5035,15 +5063,15 @@ function atualizarDetSaidas() {
     exp = `<div class="ex">${meta > 0 ? `Guardando <b>${brl(meta)}</b> por mês, em 12 meses você junta <b>${brl(meta * 12)}</b> e chega a <b>${brl(reserva + meta * 12)}</b> com a Reserva de hoje.<br>` : ""}<button class="lk" onclick="objEditar()">🎯 Definir um objetivo para 12 meses</button></div>`;
   }
   const objEd = window._objEd ? `<div class="pn"><label style="font-size:.85rem;font-weight:700;color:#475569">Quanto quero juntar em 12 meses (R$)<input type="number" step="0.01" inputmode="decimal" id="objVal" value="${obj || ""}"></label><div class="ch"><button onclick="objSalvar()">Salvar</button><button class="sec" onclick="objFechar()">Cancelar</button></div></div>` : "";
-  el.innerHTML = `<div class="tp">
+  const _htm = `<div class="tp">
     <h4 style="margin-top:6px">Dinheiro do mês</h4>
     <div class="g2"><div class="t ty" style="position:relative"><button class="lp" style="position:absolute;right:8px;top:8px" onclick="jtAbrir()" title="Editar">✏️</button><small style="padding-right:34px">Já tenho na conta</small><b>${brl(c.inicio)}</b><i>${legJt}${jtManual ? "" : " (automático)"}</i></div><div class="t tg" style="position:relative"><button class="lp" style="position:absolute;right:8px;top:8px" onclick="jtAbrir()" title="Editar">✏️</button><small style="padding-right:34px">Salário</small><b>${brl(renda)}</b><i>o que entra neste mês</i></div></div>
     <div class="tot"><span>Tenho para o mês<small>conta + salário</small></span><b>${brl(tenho)}</b></div>
     <button class="lk" onclick="jtAbrir()">✏️ Mudar salário e o que já tenho na conta</button>${ed}
-    <h4>Contas e gastos</h4>
+    <!--S2--><h4>Contas e gastos</h4>
     <div class="g2"><div class="t tb"><small>Contas fixas</small><b>${brl(c.fixos)}</b><i>tudo que vence neste mês</i></div><div class="t ${sobra < 0 ? "tr" : "tg"}"><small>Sobra</small><b style="color:${cor(sobra)}">${brl(sobra)}</b><i>tenho para o mês − contas fixas</i></div></div>
     ${adiadas > 0 ? `<small style="display:block;margin-top:6px;color:#b45309">⏭ Não entram: ${brl(adiadas)} de contas adiadas para outro mês.</small>` : ""}
-    <h4>${sobra > 0 ? "Do que sobrou, você planejou gastar:" : "Gastos planejados para este mês:"}</h4>
+    <!--S3--><h4>${sobra > 0 ? "Do que sobrou, você planejou gastar:" : "Gastos planejados para este mês:"}</h4>
     <div style="font-size:.88rem;color:#64748b">${sobra > 0 ? "Dos <b style='color:#0f172a'>" + brl(sobra) + "</b> que sobraram das contas:" : "Neste mês as contas já passam do dinheiro que você tem."}</div>
     ${linhas.length ? `<div class="br">${barra}</div>` : ""}
     <small style="display:block;color:#64748b;margin:6px 0 2px">Toque no ✏️ para planejar o gasto. O que ficar em branco não entra na soma.</small>
@@ -5052,10 +5080,18 @@ function atualizarDetSaidas() {
     ${credTot > 0 ? `<small style="display:block;color:#64748b;margin:2px 0 6px">Sai da conta neste mês: <b style="color:#0f172a">${brl(orcTotal - credTot)}</b> · Vira fatura do cartão: <b style="color:#0f172a">${brl(credTot)}</b></small>` : ""}
     <div class="ln" style="border-top:2px solid #0f172a;font-weight:800"><span><i class="dd" style="background:${livre >= 0 ? "#cbd5e1" : "#dc2626"}"></i>${livre >= 0 ? "Sem destino ainda" : "Faltam"}</span><b style="color:${cor(livre)}">${brl(Math.abs(livre))}</b></div>
     <small style="display:block;margin-top:6px;color:#64748b">${livre >= 0 ? "“Sem destino” é o dinheiro que não tem gasto planejado. Você pode guardar ou usar como quiser." : "O dinheiro do mês não cobre o planejado. Veja “Não sabe como pagar suas contas?” mais abaixo."}</small>
-    <h4>Guardar dinheiro</h4>
+    <!--S4--><h4>Guardar dinheiro</h4>
     <div class="g2"><div class="t tb"><small>Meta do mês</small><b>${brl(Number(info.meta || 0))}</b><i>quanto você planejou guardar neste mês</i></div><div class="t ty"><small>Reserva</small><b>${brl(reserva)}</b><i>o que você já tem guardado</i></div></div>
     ${exp}${objEd}
   </div>`;
+  v116Dividir(el, _htm);
+}
+function v116Dividir(el, html) {
+  const b = html.replace('<div class="tp">', "").replace(/<\/div>\s*$/, "");
+  const p = b.split(/<!--S[234]-->/);
+  const sq = x => '<div class="sq"><div class="tp">' + (x || "") + "</div></div>";
+  el.innerHTML = sq(p[0]) + sq(p[1]);
+  const e2 = document.getElementById("saidasDet2"); if (e2) e2.innerHTML = sq(p[2]) + sq(p[3]);
 }
 function jtAbrir() { jtEdit = !jtEdit; atualizarDetSaidas(); }
 function jtFechar() { jtEdit = false; atualizarDetSaidas(); }
@@ -5144,7 +5180,7 @@ function objSalvar() {
 }
 Object.assign(window, { jtAbrir, jtFechar, jtSalvar, jtAuto, plAbrir, plFechar, plSalvar, plComoPagar, plSetForma, plSetCartao, plCorrigirDatas, plSemana, objEditar, objFechar, objSalvar });
 // ===== Atualização automática =====
-const APP_VER = "2026-12-16-115";
+const APP_VER = "2026-12-16-116";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
@@ -5781,6 +5817,35 @@ Object.assign(window, { corrAplicar, corrIgnorar, corrFechar });
   let _dInit = false;
   const _rd = render;
   render = function () { if (!_dInit && !diaSel && currentUser) { diaSel = hojeISO(); _dInit = true; } _rd(); };
+  render();
+})();
+
+// ===== v116: ordem das telas, quadrados com borda lilás =====
+(function () {
+  const $q = id => document.getElementById(id);
+  try {
+    const mc = $q("cardMes"), lf = $q("listaFixos"), fc = lf.closest(".card"), pr = $q("resumoPagos");
+    const s2 = document.createElement("div"); s2.id = "saidasDet2";
+    if (mc && fc) { mc.after(fc); fc.after(s2); }
+    const box = document.createElement("div"); box.id = "fixoFormBox"; box.className = "hidden";
+    const mv = []; let n = pr.nextSibling; while (n && n !== lf) { mv.push(n); n = n.nextSibling; }
+    mv.forEach(x => box.appendChild(x));
+    lf.after(box);
+    const tg = document.createElement("button"); tg.type = "button"; tg.id = "btnNovaFixa"; tg.textContent = "+ Adicionar conta fixa";
+    tg.onclick = () => { const f = box.classList.toggle("hidden"); tg.textContent = f ? "+ Adicionar conta fixa" : "Fechar formulário"; };
+    lf.after(tg);
+    box.addEventListener("click", e => { if (e.target.closest('button[onclick="addFixo()"]')) setTimeout(() => { const nm = $q("fixoNome"); if (nm && !nm.value) { box.classList.add("hidden"); tg.textContent = "+ Adicionar conta fixa"; } }, 400); });
+  } catch (e) { console.warn(e); }
+  try { const lg = $q("listaGastos").closest(".card"), cd = $q("cardDia"); if (lg && cd) cd.after(lg); } catch (e) {}
+  ["tabResumo", "tabFixos", "tabGuardado", "tabBackup", "tabContas", "tabInvest"].forEach(id => {
+    const t = $q(id); if (!t) return;
+    let k = id === "tabFixos" ? 1 : 0;
+    t.querySelectorAll(".card").forEach(c => {
+      if (c.id === "cardMes" || c.id === "cardDia" || (c.parentElement && c.parentElement.id === "listaContas") || (c.parentElement && c.parentElement.closest(".card"))) return;
+      if (id === "tabFixos" && c.contains($q("listaFixos"))) { c.dataset.t = "2"; return; }
+      c.dataset.t = String(k % 4); k++;
+    });
+  });
   render();
 })();
 </script>
