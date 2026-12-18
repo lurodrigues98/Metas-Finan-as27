@@ -1397,6 +1397,7 @@ function nomeCat(k) { return CATS[k] || k; }
 function corCat(k) { return CORES[k] || "#64748b"; }
 const SUBS = {
   enviei: [
+    ["invest", "📈", "Investimento", /^$/],
     ["familia", "👨‍👩‍👧", "Família", /^$/],
     ["filho", "👶", "Filho(a) / Pensão", /^$/],
     ["amigo", "🤝", "Amigo(a)", /^$/],
@@ -1407,6 +1408,7 @@ const SUBS = {
     ["servico", "🧹", "Serviço (diarista…)", /^$/]
   ],
   saude: [
+    ["salao", "💇", "Salão de beleza", /^$/],
     ["academia", "🏋️", "Academia", /academia|smart\s?fit|blue\s?fit|crossfit|muscula/i],
     ["personal", "💪", "Personal", /personal/i],
     ["fisio", "🦴", "Fisioterapia", /fisio|quiropra/i],
@@ -2901,6 +2903,7 @@ function remGastoEm(mes, idx) {
     });
     aviso("Gasto e parcelas da fatura removidos.");
   }
+  if (g && g.inv) { tirarDoInvest(g.inv, Number(g.valor || 0), g.invMes || mes); aviso("Valor tirado do investimento."); }
   db.meses[mes].gastos.splice(idx, 1);
   salvarDados();
   render();
@@ -5243,7 +5246,7 @@ function objSalvar() {
 }
 Object.assign(window, { jtAbrir, jtFechar, jtSalvar, jtAuto, plAbrir, plFechar, plSalvar, plComoPagar, plSetForma, plSetCartao, plCorrigirDatas, plSemana, objEditar, objFechar, objSalvar });
 // ===== Atualização automática =====
-const APP_VER = "2026-12-16-133";
+const APP_VER = "2026-12-18-134";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
@@ -5643,7 +5646,7 @@ Object.assign(window, { corrAplicar, corrIgnorar, corrFechar });
 // ===== v115: janelinha "Adicionar gasto", visual lilás, planejado em Fixos =====
 (function () {
   const OPC = {
-    enviei: [["","Família","👨‍👩‍👧","familia"],["","Filho(a) / Pensão","👶","filho"],["","Amigo(a)","🤝","amigo"],["","Namorado(a) / Cônjuge","💑","casal"],["","Mesada","🪙","mesada"],["","Empréstimo","🔁","emprestimo"],["","Ajuda","🆘","ajuda"],["","Serviço (diarista…)","🧹","servico"]],
+    enviei: [["","Família","👨‍👩‍👧","familia"],["","Filho(a) / Pensão","👶","filho"],["","Amigo(a)","🤝","amigo"],["","Namorado(a) / Cônjuge","💑","casal"],["","Mesada","🪙","mesada"],["","Empréstimo","🔁","emprestimo"],["","Ajuda","🆘","ajuda"],["","Serviço (diarista…)","🧹","servico"],["","Investimento","📈","invest"]],
     mercado: [["carrefour","Carrefour"],["assai","Assaí"],["atacadao","Atacadão"],["dia","Dia"],["big","Big"],["condor","Condor"],["samsclub","Sam's Club"],["","Feira","🥬"],["","Açougue","🥩"],["padaria","Padaria"],["","Mercadinho","🏪"]],
     alimfora: [["outback","Outback"],["madero","Madero"],["cocobambu","Coco Bambu"],["habibs","Habib's"],["mcdonalds","McDonald's"],["burgerking","Burger King"],["subway","Subway"],["popeyes","Popeyes"],["bobs","Bob's"],["pizzahut","Pizza Hut"],["spoleto","Spoleto"],["giraffas","Giraffas"],["dominos","Domino's"],["cacaushow","Cacau Show"],["kopenhagen","Kopenhagen"],["","Restaurante","🍽️"]],
     padaria: [["casapao","Casa do Pão de Queijo"],["padaria","Padaria"],["starbucks","Starbucks"],["chiquinho","Chiquinho"],["reidomate","Rei do Mate"],["baciodilatte","Bacio di Latte"],["havanna","Havanna"],["","Café","☕"],["","Lanchonete","🥪"],["","Salgado","🥟"]],
@@ -5652,7 +5655,7 @@ Object.assign(window, { corrAplicar, corrIgnorar, corrFechar });
     transporte: [["uber","Uber"],["99","99"],["indrive","inDrive"],["buser","Buser"],["blablacar","BlaBlaCar"],["","Ônibus","🚌"],["","Metrô","🚇"],["","Táxi","🚕"],["","Moto","🏍️"],["","Passagem","🎫"]],
     carro: [["semparar","Sem Parar"],["","Estacionamento","🅿️"],["","Pedágio","🛣️"],["","Lava Jato","🧽"],["","Mecânico","🔧"],["","Multa","📄"],["","Seguro","🛡️"],["","Peças","⚙️"],["portoseguro","Porto Seguro"],["","Pneus","🛞"],["","Troca de óleo","🛢️"]],
     farmacia: [["raia","Raia"],["drogasil","Drogasil"],["pacheco","Pacheco"],["paguemenos","Pague Menos"],["panvel","Panvel"],["araujo","Araujo"],["nissei","Nissei"],["saojoao","São João"],["","Remédios","💊"],["","Manipulação","🧪"],["","Vitaminas","🍊"]],
-    saude: [["unimed","Unimed","","plano"],["amil","Amil","","plano"],["smartfit","Smart Fit","","academia"],["bluefit","Bluefit","","academia"],["","Consulta","👨‍⚕️","consulta"],["","Dentista","🦷","dentista"],["","Exames","🔬","exames"],["","Terapia","🧠","terapia"],["","Fisioterapia","🦴","fisio"],["","Suplementos","💊","suplementos"],["oticascarol","Óticas Carol"]],
+    saude: [["unimed","Unimed","","plano"],["amil","Amil","","plano"],["smartfit","Smart Fit","","academia"],["bluefit","Bluefit","","academia"],["","Consulta","👨‍⚕️","consulta"],["","Dentista","🦷","dentista"],["","Exames","🔬","exames"],["","Terapia","🧠","terapia"],["","Fisioterapia","🦴","fisio"],["","Suplementos","💊","suplementos"],["","Salão de beleza","💇","__salao"],["oticascarol","Óticas Carol"]],
     lazer: [["cinemark","Cinemark"],["cineart","Cineart"],["uci","UCI"],["kinoplex","Kinoplex"],["magicgames","Magic Games"],["playstation","PlayStation"],["xbox","Xbox"],["","Show / Festa","🎤"],["","Bar","🍻"],["bookinghotel","Hotel / Pousada"],["","Viagem","✈️"]],
     assinaturas: [["netflix","Netflix"],["spotify","Spotify"],["youtube","YouTube"],["prime","Prime"],["disney","Disney+"],["max","Max"],["globoplay","Globoplay"],["paramount","Paramount+"],["crunchyroll","Crunchyroll"],["appletv","Apple TV"],["deezer","Deezer"]],
     moradia: [["leroy","Leroy Merlin"],["","Gás","🔥"],["","Manutenção","🔧"],["","Móveis","🛋️"],["","Eletrodomésticos","🔌"],["","Limpeza","🧼"],["","Utensílios","🍳"],["magalu","Magalu"],["casasbahia","Casas Bahia"],["","Condomínio","🏢"],["","Reforma","🧱"]],
@@ -5677,6 +5680,7 @@ Object.assign(window, { corrAplicar, corrIgnorar, corrFechar });
     roteiro: [["cvc","CVC"],["decolar","Decolar"],["booking","Booking"]],
     onibus: [["buser","Buser"],["blablacar","BlaBlaCar"],["","Rodoviária","🚌"]]
   };
+  const SALAO = [["","Unha","💅","salao"],["","Sobrancelha","🪮","salao"],["","Corte","✂️","salao"],["","Escova","💨","salao"],["","Hidratação","💧","salao"],["","Coloração / Mechas","🎨","salao"],["","Química / Progressiva","🧪","salao"],["","Depilação","🪒","salao"],["","Maquiagem","💄","salao"],["","Cílios","👁️","salao"],["","Barba","🧔","salao"],["","Massagem / Estética","✨","salao"]];
   const TIPOS = { compras: COMPRAS_T, viagem: VIAGEM_T }, LISTAS = { compras: COMPRAS, viagem: VIAGEM };
   const wz = { aba: 0, catReal: "", step: "cat", cat: "", tipo: "", list: [], desc: "", emo: "🏷️", sub: "", forma: "pix", cartao: "", outroCartao: "", parc: false, nparc: 2, vira: "", venc: "", passeio: 0, q: "", valor: "", data: "", nota: "" };
   const catEmo = k => String(CATS[k] || "").split(" ")[0] || "🏷️";
@@ -5702,7 +5706,7 @@ Object.assign(window, { corrAplicar, corrIgnorar, corrFechar });
     return m;
   }
   function stash() {
-    ["wzP:pessoa", "wzV:valor", "wzD:data", "wzN:nota", "wzVira:vira", "wzVenc:venc", "wzPar:nparc", "wzCO:outroCartao"].forEach(p => { const [id, k] = p.split(":"), e = $w(id); if (e) wz[k] = e.value; });
+    ["wzI:inv", "wzP:pessoa", "wzV:valor", "wzD:data", "wzN:nota", "wzVira:vira", "wzVenc:venc", "wzPar:nparc", "wzCO:outroCartao"].forEach(p => { const [id, k] = p.split(":"), e = $w(id); if (e) wz[k] = e.value; });
   }
   function box() { return $w("wzS"); }
   function wzR() {
@@ -5717,18 +5721,18 @@ Object.assign(window, { corrAplicar, corrIgnorar, corrFechar });
         tile('<span class="wzic">✏️</span>', "Outro", "wzOutro()") + '</div>';
     } else if (wz.step === "opc") {
       const praca = wz.cat === "compras" && wz.tipo === "shopping" && wz.aba === 1;
-      const base = TIPOS[wz.cat] ? (praca ? PRACA : ((LISTAS[wz.cat] || {})[wz.tipo] || [])) : (OPC[wz.cat] || []);
+      const base = wz.salao ? SALAO : TIPOS[wz.cat] ? (praca ? PRACA : ((LISTAS[wz.cat] || {})[wz.tipo] || [])) : (OPC[wz.cat] || []);
       const u = usos(praca ? "alimfora" : wz.cat);
       const ord = base.map((o, i) => ({ o, i, n: (u.get(_norm(o[1])) || { n: 0 }).n })).sort((a, b) => b.n - a.n || a.i - b.i).map(x => x.o);
       wz.list = ord;
       const nomes = new Set(base.map(o => _norm(o[1])));
       const usados = [...u.entries()].filter(([k]) => !nomes.has(k)).map(([, v]) => v).sort((a, b) => b.n - a.n).slice(0, 4);
       wz.usados = usados;
-      const titulo = TIPOS[wz.cat] ? (TIPOS[wz.cat].find(t => t[3] === wz.tipo) || ["", ""])[1] : catNome(wz.cat);
+      const titulo = wz.salao ? "Salão de beleza" : TIPOS[wz.cat] ? (TIPOS[wz.cat].find(t => t[3] === wz.tipo) || ["", ""])[1] : catNome(wz.cat);
       const abas = (wz.cat === "compras" && wz.tipo === "shopping") ? '<div class="wzabas"><button type="button" class="' + (wz.aba ? "" : "on") + '" onclick="wzAba(0)">Lojas</button><button type="button" class="' + (wz.aba ? "on" : "") + '" onclick="wzAba(1)">Praça de alimentação</button></div>' : "";
-      S.innerHTML = head(esc(titulo), (wz.passeio > 0 ? "✔ Salvo. Total do passeio: " + brl(wz.passeio) + " · " : "") + "Escolha onde gastou", wz.passeio > 0 ? "Fechar" : "Voltar", wz.passeio > 0 ? "wzFechar()" : "wzVoltar()") + abas +
+      S.innerHTML = head(esc(titulo), (wz.passeio > 0 ? "✔ Salvo. Total do passeio: " + brl(wz.passeio) + " · " : "") + (wz.salao ? "O que você fez?" : wz.cat === "enviei" ? "Para quem foi?" : "Escolha onde gastou"), wz.passeio > 0 ? "Fechar" : "Voltar", wz.passeio > 0 ? "wzFechar()" : "wzVoltar()") + abas +
         '<div class="wzg">' + ord.map((o, i) => tile(icoHtml(o[0], o[2], o[1]), o[1], "wzPick(" + i + ")")).join("") + tile('<span class="wzic">✏️</span>', "Outro", "wzOutro()") + '</div>' +
-        (usados.length ? '<div class="wzsub" style="margin:14px 0 8px">Você já usou</div><div class="wzg">' + usados.map((x, i) => tile(icoHtml("", catEmo(wz.cat), x.d), x.d, "wzUsado(" + i + ")")).join("") + '</div>' : "");
+        (usados.length && !wz.salao ? '<div class="wzsub" style="margin:14px 0 8px">Você já usou</div><div class="wzg">' + usados.map((x, i) => tile(icoHtml("", catEmo(wz.cat), x.d), x.d, "wzUsado(" + i + ")")).join("") + '</div>' : "");
     } else if (wz.step === "outro") {
       S.innerHTML = head("Outro", "Escreva o nome. As logos aparecem enquanto você digita.", "Voltar", "wzVoltar()") +
         '<input type="text" id="wzQ" placeholder="Ex: Mercado do bairro" value="' + esc(wz.q) + '" oninput="wzQ(this.value)" autocomplete="off">' +
@@ -5738,7 +5742,7 @@ Object.assign(window, { corrAplicar, corrIgnorar, corrFechar });
       const m = wzMarca(wz.desc);
       S.innerHTML = head(esc(wz.desc), catNome(wz.cat), "Voltar", "wzVoltar()") +
         '<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">' + icoHtml("", wz.emo || catEmo(wz.cat), wz.desc) + '<div style="flex:1"><label for="wzV">Valor (R$)</label><input type="number" step="0.01" inputmode="decimal" id="wzV" value="' + esc(wz.valor) + '" placeholder="0,00" style="font-size:1.3rem;font-weight:800"></div></div>' +
-        (wz.cat === "enviei" ? '<label for="wzP">Quem recebeu? (opcional)</label><input type="text" id="wzP" value="' + esc(wz.pessoa) + '" placeholder="Ex: Mãe" style="margin-bottom:6px" autocomplete="off">' + pessoasChips() : "") +
+        (wz.cat === "enviei" && wz.sub === "invest" ? invBox() : "") + (wz.cat === "enviei" && wz.sub !== "invest" ? '<label for="wzP">Quem recebeu? (opcional)</label><input type="text" id="wzP" value="' + esc(wz.pessoa) + '" placeholder="Ex: Mãe" style="margin-bottom:6px" autocomplete="off">' + pessoasChips() : "") +
         '<label for="wzD">Data do gasto</label><input type="date" id="wzD" value="' + esc(wz.data) + '" style="margin-bottom:12px">' +
         '<label>Como pagou</label><div class="wzg" style="grid-template-columns:repeat(3,1fr)">' +
         tile('<span class="wzic">⚡</span>', "Pix", "wzForma('pix')", wz.forma === "pix") + tile('<span class="wzic">🏧</span>', "Cartão de débito", "wzForma('debito')", wz.forma === "debito") + tile('<span class="wzic">💳</span>', "Cartão de crédito", "wzForma('credito')", wz.forma === "credito") + '</div>' +
@@ -5752,6 +5756,12 @@ Object.assign(window, { corrAplicar, corrIgnorar, corrFechar });
     const m = wzMarca(n);
     const ico = m ? _selo(m) : '<span class="logo" style="background:' + corCartao(n) + ';color:#fff">' + esc(n.slice(0, 2)) + '</span>';
     return tile(ico, n, "wzCartao(" + i + ")", wz.cartao === n);
+  }
+  function invBox() {
+    const L = db.invest || [];
+    if (!L.length) return '<div class="alertaBox w" style="margin:0 0 12px">Você ainda não tem investimento cadastrado. Cadastre na aba Investimentos para o valor atualizar sozinho.</div>';
+    if (!wz.inv || !L.some(x => x.id === wz.inv)) wz.inv = L[0].id;
+    return '<label for="wzI">Qual investimento? (o valor dele sobe)</label><select id="wzI" onchange="wzInv(this.value)" style="margin-bottom:12px">' + L.map(x => '<option value="' + esc(x.id) + '"' + (x.id === wz.inv ? " selected" : "") + '>' + esc(x.nome) + (x.tipo ? " (" + esc(x.tipo) + ")" : "") + '</option>').join("") + '</select>';
   }
   function pessoasChips() {
     const tiles = new Set(OPC.enviei.map(o => _norm(o[1])));
@@ -5793,15 +5803,15 @@ Object.assign(window, { corrAplicar, corrIgnorar, corrFechar });
     const tem = TIPOS[wz.cat] ? !!(LISTAS[wz.cat] || {})[wz.tipo] : !!OPC[wz.cat];
     if (wz.step === "pay") { stash(); wz.step = (wz.viaOutro || !tem) ? "outro" : "opc"; }
     else if (wz.step === "outro") wz.step = tem ? "opc" : (TIPOS[wz.cat] && !wz.tipo ? "tipo" : "cat");
-    else if (wz.step === "opc") wz.step = TIPOS[wz.cat] ? "tipo" : "cat";
+    else if (wz.step === "opc") { if (wz.salao) wz.salao = false; else wz.step = TIPOS[wz.cat] ? "tipo" : "cat"; }
     else if (wz.step === "tipo") wz.step = "cat";
     wzR();
   }
-  function cat(k) { wz.cat = k; wz.tipo = ""; wz.aba = 0; wz.catReal = ""; wz.passeio = 0; wz.step = TIPOS[k] ? "tipo" : (OPC[k] ? "opc" : "outro"); wz.viaOutro = false; wzR(); }
+  function cat(k) { wz.salao = false; wz.cat = k; wz.tipo = ""; wz.aba = 0; wz.catReal = ""; wz.passeio = 0; wz.step = TIPOS[k] ? "tipo" : (OPC[k] ? "opc" : "outro"); wz.viaOutro = false; wzR(); }
   function tipo(i) { wz.tipo = TIPOS[wz.cat][i][3]; wz.aba = 0; wz.catReal = ""; wz.step = "opc"; wzR(); }
   function irPay(desc, emo, sub) { wz.desc = desc; wz.emo = emo || catEmo(wz.cat); wz.sub = sub || ""; wz.step = "pay"; wzR(); }
   function aba(n) { wz.aba = n; wzR(); }
-  function pick(i) { const o = wz.list[i]; wz.catReal = (wz.cat === "compras" && wz.tipo === "shopping" && wz.aba === 1) ? "alimfora" : ""; wz.viaOutro = false; irPay(o[1], o[2], o[3]); }
+  function pick(i) { const o = wz.list[i]; if (o[3] === "__salao") { wz.salao = true; wzR(); return; } if (wz.salao) { wz.catReal = ""; wz.viaOutro = false; irPay("Salão · " + o[1], o[2], "salao"); return; } wz.catReal = (wz.cat === "compras" && wz.tipo === "shopping" && wz.aba === 1) ? "alimfora" : ""; wz.viaOutro = false; irPay(o[1], o[2], o[3]); }
   function usado(i) { wz.catReal = (wz.cat === "compras" && wz.tipo === "shopping" && wz.aba === 1) ? "alimfora" : ""; wz.viaOutro = false; irPay(wz.usados[i].d); }
   function outro() { wz.catReal = (wz.cat === "compras" && wz.tipo === "shopping" && wz.aba === 1) ? "alimfora" : ""; wz.step = "outro"; wz.q = ""; wzR(); }
   function q(v) {
@@ -5815,7 +5825,7 @@ Object.assign(window, { corrAplicar, corrIgnorar, corrFechar });
   function sug(i) { wz.viaOutro = true; irPay(wz.sugs[i][1], "", ""); }
   function usarQ() {
     const t = (wz.q || "").trim(); if (!t) { aviso("Escreva o nome."); return; }
-    wz.viaOutro = true; irPay(t.charAt(0).toUpperCase() + t.slice(1), catEmo(wz.cat), "");
+    wz.viaOutro = true; irPay(t.charAt(0).toUpperCase() + t.slice(1), catEmo(wz.cat), wz.salao ? "salao" : "");
   }
   function forma(f) { stash(); wz.forma = f; wz.cartao = ""; wzR(); }
   function cartao(i) {
@@ -5830,7 +5840,8 @@ Object.assign(window, { corrAplicar, corrIgnorar, corrFechar });
     const v = parseFloat(wz.valor);
     if (!(v > 0)) { aviso("Preencha a descrição e o valor."); return; }
     const sel = $w("gastoCartao");
-    $w("gastoDesc").value = (wz.cat === "enviei" && (wz.pessoa || "").trim()) ? wz.pessoa.trim() : wz.desc; $w("gastoValor").value = v; $w("gastoData").value = wz.data || hojeISO();
+    const _inv = (wz.cat === "enviei" && wz.sub === "invest") ? (db.invest || []).find(x => x.id === wz.inv) : null;
+    $w("gastoDesc").value = _inv ? "Investi em " + _inv.nome : (wz.cat === "enviei" && (wz.pessoa || "").trim()) ? wz.pessoa.trim() : wz.desc; $w("gastoValor").value = v; $w("gastoData").value = wz.data || hojeISO();
     $w("gastoCat").value = wz.catReal || wz.cat; $w("gastoSub").value = wz.sub || "";
     $w("gastoForma").value = wz.forma; $w("gastoObs").value = (wz.nota || "").trim();
     atualizarCredito();
@@ -5846,6 +5857,10 @@ Object.assign(window, { corrAplicar, corrIgnorar, corrFechar });
     }
     addGasto();
     if ($w("gastoValor").value !== "") return; // não salvou (aviso já mostrado)
+    if (_inv) {
+      const arr = db.meses[mesAtual].gastos, g = arr[arr.length - 1];
+      if (g && aplicarNoInvest(_inv.id, v) === true) { g.inv = _inv.id; g.invMes = mesAtual; salvarDados(); render(); }
+    }
     if (wz.cat === "compras" && wz.tipo === "shopping") { wz.passeio += v; wz.step = "opc"; wz.valor = ""; wz.nota = ""; wz.viaOutro = false; wzR(); }
     else fechar();
   }
@@ -5857,7 +5872,7 @@ Object.assign(window, { corrAplicar, corrIgnorar, corrFechar });
     document.body.appendChild(o);
   }
   montar();
-  Object.assign(window, { wzAbrir: abrir, wzFechar: fechar, wzVoltar: voltar, wzCat: cat, wzPessoa: pessoa, wzAba: aba, wzTipo: tipo, wzPick: pick, wzUsado: usado, wzOutro: outro, wzQ: q, wzSug: sug, wzUsarQ: usarQ, wzForma: forma, wzCartao: cartao, wzParc: parc, wzSalvar: salvar, wzVoz: () => { $w("gastoFormOld").classList.remove("hidden"); iniciarVoz(); }, wzForm: () => $w("gastoFormOld").classList.toggle("hidden") });
+  Object.assign(window, { wzAbrir: abrir, wzFechar: fechar, wzVoltar: voltar, wzCat: cat, wzPessoa: pessoa, wzInv: function (v) { wz.inv = v; }, wzAba: aba, wzTipo: tipo, wzPick: pick, wzUsado: usado, wzOutro: outro, wzQ: q, wzSug: sug, wzUsarQ: usarQ, wzForma: forma, wzCartao: cartao, wzParc: parc, wzSalvar: salvar, wzVoz: () => { $w("gastoFormOld").classList.remove("hidden"); iniciarVoz(); }, wzForm: () => $w("gastoFormOld").classList.toggle("hidden") });
 
   // Planejado do mês: sai do topo (todas as abas) e vai para a aba Fixos
   try { const mc = $w("saidasDet").closest(".card"), tf = $w("tabFixos"); if (mc && tf) { mc.id = "cardMes"; tf.insertBefore(mc, tf.firstChild); } } catch (e) {}
