@@ -2691,7 +2691,7 @@ function htmlFixos(info) {
         <span>${EMO_T[t] || ""} ${t === "Guardar" ? "Guardar primeiro" : t}${t === "Financiamento" ? ' <small style="font-weight:600;color:#ffffffcc">total por mês</small>' : ""}</span><span>${brl(tot)}</span>
       </div>
       <div style="padding:2px 12px 8px">
-      ${t === "Cartão de crédito" ? htmlCartoesAgrupados(fixos, idxs) : idxs.map(i => htmlItemFixo(fixos[i], i)).join("")}${t === "Guardar" ? (() => { const g = idxs.filter(i => fixos[i].pago).reduce((x, i) => x + Number(fixos[i].valor || 0), 0); const pc = tot > 0 ? Math.round(g / tot * 100) : 0; const naoV = idxs.filter(i => fixos[i].naoGuardei && !fixos[i].pago).reduce((x, i) => x + Number(fixos[i].valor || 0), 0); const pn = tot > 0 ? Math.round(naoV / tot * 100) : 0; const linhasG = idxs.filter(i => fixos[i].pago || fixos[i].naoGuardei).map(i => fixos[i].pago ? `<span style="color:#15803d;font-weight:700">✓ ${esc(fixos[i].nome)} ${brl(fixos[i].valor)}</span>` : `<span style="color:#b91c1c;font-weight:700">✕ ${esc(fixos[i].nome)} ${brl(fixos[i].valor)} não guardada</span>`).join(" · "); return `<div style="margin:10px 0;padding:14px;border-radius:14px;background:#f8fafc;border:1px solid #e2e8f0;color:#334155"><small style="display:block;color:#64748b;font-weight:700">GUARDADO ESTE MÊS</small><div style="font-size:1.12rem;margin:4px 0 8px"><b>${brl(g)}</b> de ${brl(tot)}</div><div style="height:10px;border-radius:99px;background:#e2e8f0;overflow:hidden;display:flex"><div style="height:100%;width:${pc}%;background:#16a34a"></div><div style="height:100%;width:${pn}%;background:#dc2626"></div></div>${linhasG ? `<div style="margin-top:8px;font-size:.92rem;line-height:1.5">${linhasG}</div>` : ""}</div>` + [...new Set(idxs.map(i => fixos[i].guarda && fixos[i].guarda.inv).filter(Boolean))].map(id => { const x = (db.invest || []).find(y => y.id === id); if (!x) return ""; const at = atualDe(x), ap = num(x.aplicado), g = at - ap; return `<div style="margin:10px 0;padding:14px;border-radius:14px;background:#ecfdf5;border:1px solid #bbf7d0;color:#166534"><b>📈 ${esc(x.nome)}</b><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px"><div><small style="display:block;font-weight:700">APLICADO</small><b>${brl(ap)}</b></div><div><small style="display:block;font-weight:700">HOJE</small><b>${brl(at)}</b></div><div><small style="display:block;font-weight:700">${g >= 0 ? "RENDEU" : "VARIOU"}</small><b>${brl(g)}</b></div></div>${num(x.cdi) > 0 ? `<small style="display:block;margin-top:8px">Rende ${num(x.cdi)}% do CDI (estimativa)</small>` : ""}</div>`; }).join("") + htmlReservaEmerg(info); })() : ""}</div></div>`;
+      ${t === "Cartão de crédito" ? htmlCartoesAgrupados(fixos, idxs) : idxs.map(i => htmlItemFixo(fixos[i], i)).join("")}</div></div>`;
   }).join("") + (() => {
     const pg = [];
     fixos.forEach((f, i) => { if (f.pago && !f.guarda && tipoDoFixo(f) !== "Cartão de crédito") pg.push(i); });
@@ -4672,6 +4672,9 @@ function somaGuardarRender() {
   Object.keys(db.meses).sort().filter(m => m >= mesAtual && m <= "2027-12").forEach(m => { (db.meses[m].fixos || []).forEach(f => { if (f.guarda) { futuro += num(f.valor); ult = m; } }); });
   const rows = idx.map(i => { const f = fx[i], ok = f.pago; return `<div class="row" style="align-items:center;gap:8px;margin-bottom:6px"><div style="flex:1;min-width:0"><b>${esc(f.nome)}</b><br><small style="color:#64748b">${brl(num(f.valor))}</small></div><button type="button" onclick="guardeiBtn(${i})" style="width:auto;padding:8px 12px;font-size:.85rem;${ok ? "background:#16a34a;color:#fff" : "background:#eef2ff;color:#334155;border:2px solid #c7d2fe"}">${ok ? "✓ Guardei" : "Dar ok"}</button><button type="button" class="sec" onclick="abrirEdFixo(${i});setTab('fixos')" style="width:auto;padding:8px 10px" title="Alterar valor">✏️</button></div>`; }).join("");
   el.innerHTML = `<p style="font-size:.84rem;color:#475569;margin:-4px 0 8px">Soma do que você colocou para guardar neste mês. Se conseguiu guardar, toque em “Dar ok”. Para mudar o valor, toque no ✏️.</p>${rows}
+  <p style="font-weight:700;margin:12px 0 2px">Guardado este mês: ${brl(feito)} de ${brl(tot)}</p>
+  <div class="bar" style="height:16px"><div style="width:${tot ? Math.min(100, Math.round(feito / tot * 100)) : 0}%;background:#16a34a"></div></div>
+  <p style="margin:4px 0 8px;font-size:.8rem;color:#64748b">${tot ? Math.round(feito / tot * 100) : 0}% do que você planejou guardar</p>
   <div class="tot" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>Planejado no mês</span><b>${brl(tot)}</b></div>
   <p style="margin:8px 0 0;font-size:.9rem">✅ Já guardei: <b>${brl(feito)}</b> · Falta: <b>${brl(Math.max(0, tot - feito))}</b></p>
   ${ult ? `<p style="margin:6px 0 0;font-size:.86rem;color:#475569">Se guardar tudo até ${ult.slice(5, 7)}/${ult.slice(0, 4)}: <b style="color:#0f172a">${brl(futuro)}</b>. Conta só o que está cadastrado nas contas fixas, sem rendimento.</p>` : ""}`;
@@ -5353,7 +5356,7 @@ function objSalvar() {
 }
 Object.assign(window, { jtAbrir, jtFechar, jtSalvar, jtAuto, plAbrir, plFechar, plSalvar, plComoPagar, plSetForma, plSetCartao, plCorrigirDatas, plSemana, objEditar, objFechar, objSalvar });
 // ===== Atualização automática =====
-const APP_VER = "2026-12-20-138";
+const APP_VER = "2026-12-20-139";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
