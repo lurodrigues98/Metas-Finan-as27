@@ -186,6 +186,7 @@
 .opg .ch{display:flex;gap:6px;flex-wrap:wrap}
 .opg .ch button{width:auto;padding:8px 12px;font-size:.9rem}
 .wzabas{display:flex;gap:6px;margin:0 0 12px}.wzabas button{flex:1;border:0;border-radius:99px;padding:10px 6px;background:#eef0ff;color:#4f46e5;font-weight:700;font-size:.85rem;font-family:inherit}.wzabas button.on{background:#6366f1;color:#fff}
+#wzS .wzt,#wzS button,.cchip,button{touch-action:manipulation}
 </style>
 <style id="lilas">
 body{background:#eef0ff}
@@ -1694,7 +1695,7 @@ function orcExtra() {
 }
 const _render0 = render;
 render = function () { _render0(); renderContas(); orcExtra(); orcPagRender(); infoLimite(); alertaVenc(); alertaFech(); };
-Object.assign(window, { setVisaoGastos, mesAnterior, excluirMes, irMes, abrirMenuMes, removerMesMenu, mesMaisToggle: () => {}, addConta, setConta, remConta, orcExtra, conferirBanco, ajustarBanco, limparAjusteBanco, _confAbertos });
+Object.assign(window, { desfazEmp, limparRecebidos, setVisaoGastos, mesAnterior, excluirMes, irMes, abrirMenuMes, removerMesMenu, mesMaisToggle: () => {}, addConta, setConta, remConta, orcExtra, conferirBanco, ajustarBanco, limparAjusteBanco, _confAbertos });
 
 
 function cacheKey(uid) {
@@ -4777,7 +4778,9 @@ function renderReceber() {
     return `<div class="item" style="gap:6px;flex-wrap:wrap"><div style="min-width:0;flex:1"><b>${esc(x.quem)}</b><br><small style="color:#64748b">${x.ate ? "combinou até " + fmtData(x.ate) : "sem data"}${x.motivo ? " · " + esc(x.motivo) : ""}</small></div><div style="text-align:right"><b>${brl(x.valor)}</b><br>${tag}</div>
       <button type="button" class="ok" style="width:auto;padding:6px 10px;font-size:.78rem" onclick="recebiEmp('${x.id}')">Recebi</button><button type="button" class="danger" onclick="remEmp('${x.id}')">X</button></div>`; }).join("")
     : '<p style="font-size:.88rem;color:#64748b;margin:0">Ninguém te deve nada agora.</p>';
-  $("recFeitos").textContent = feitos.length ? "✅ " + feitos.length + " já recebido" + (feitos.length > 1 ? "s" : "") + " (" + brl(feitos.reduce((s, x) => s + Number(x.valor || 0), 0)) + ")" : "";
+  $("recFeitos").innerHTML = feitos.length ? '<div style="font-weight:700;margin-bottom:6px">✅ ' + feitos.length + " já recebido" + (feitos.length > 1 ? "s" : "") + " (" + brl(feitos.reduce((s, x) => s + Number(x.valor || 0), 0)) + ")</div>" +
+    feitos.map(x => `<div class="item" style="gap:6px;flex-wrap:wrap"><div style="min-width:0;flex:1"><b>${esc(x.quem)}</b> · ${brl(Number(x.valor || 0))}<br><small style="color:#64748b">${x.em ? "recebido em " + fmtData(x.em) : "recebido"}${x.motivo ? " · " + esc(x.motivo) : ""}</small></div><button type="button" class="ok" style="width:auto;padding:6px 10px;font-size:.78rem;background:#64748b" onclick="desfazEmp('${x.id}')">Desfazer</button><button type="button" class="danger" onclick="remEmp('${x.id}')">X</button></div>`).join("") +
+    '<button type="button" class="danger" style="width:auto;padding:6px 12px;margin-top:6px;font-size:.8rem" onclick="limparRecebidos()">Apagar todos os recebidos</button>' : "";
 }
 function addEmp() {
   const quem = $("recQuem").value.trim().slice(0, 40), valor = parseFloat($("recValor").value) || 0;
@@ -4786,6 +4789,8 @@ function addEmp() {
   ["recQuem", "recValor", "recAte", "recMotivo"].forEach(i => $(i).value = ""); salvarDados(); render(); aviso("Anotado!");
 }
 function recebiEmp(id) { const x = (db.receber || []).find(y => y.id === id); if (x) { x.pago = true; x.em = hojeISO(); salvarDados(); render(); aviso("Marcado como recebido."); } }
+function desfazEmp(id) { const x = (db.receber || []).find(y => y.id === id); if (x) { x.pago = false; delete x.em; salvarDados(); render(); aviso("Voltou para a lista de quem te deve."); } }
+function limparRecebidos() { if (!confirm("Apagar todos os registros já recebidos (nomes e valores)?")) return; db.receber = (db.receber || []).filter(x => !x.pago); salvarDados(); render(); aviso("Apagado."); }
 function remEmp(id) { if (!confirm("Excluir esse registro?")) return; db.receber = (db.receber || []).filter(x => x.id !== id); salvarDados(); render(); }
 
 // ---- Backup semanal ----
@@ -5075,7 +5080,7 @@ function atualizarDetSaidas() {
   const el = document.getElementById("saidasDet"); if (!el || !db.meses[mesAtual]) return;
   const info = db.meses[mesAtual], c = calcularAcumuladoAte(mesAtual);
   const renda = Number(info.renda || 0), meta = metaRestante(info);
-  const tenho = c.inicio + renda, sobra = tenho - c.fixos;
+  const tenho = c.inicio + renda, sobra = renda - c.fixos;
   const cv = c.custoVariavel, plan = cv + meta, livre = sobra - plan;
   const cor = n => n < 0 ? "#dc2626" : "#15803d";
   const adiadas = (info.fixos || []).filter(f => f.adiada).reduce((x, f) => x + Number(f.valor || 0), 0);
@@ -5135,7 +5140,7 @@ function atualizarDetSaidas() {
     <div class="tot"><span>Tenho para o mês<small>conta + salário</small></span><b>${brl(tenho)}</b></div>
     <button class="lk" onclick="jtAbrir()">✏️ Mudar salário e o que já tenho na conta</button>${ed}
     <!--S2--><h4>Contas e gastos</h4>
-    <div class="g2"><div class="t tb"><small>Contas fixas</small><b>${brl(c.fixos)}</b><i>tudo que vence neste mês</i></div><div class="t ${sobra < 0 ? "tr" : "tg"}"><small>Sobra</small><b style="color:${cor(sobra)}">${brl(sobra)}</b><i>tenho para o mês − contas fixas</i></div></div>
+    <div class="g2"><div class="t tb"><small>Contas fixas</small><b>${brl(c.fixos)}</b><i>tudo que vence neste mês</i></div><div class="t ${sobra < 0 ? "tr" : "tg"}"><small>Sobra</small><b style="color:${cor(sobra)}">${brl(sobra)}</b><i>salário − contas fixas</i></div></div>
     ${adiadas > 0 ? `<small style="display:block;margin-top:6px;color:#b45309">⏭ Não entram: ${brl(adiadas)} de contas adiadas para outro mês.</small>` : ""}
     <!--S3--><h4>${sobra > 0 ? "Do que sobrou, você planejou gastar:" : "Gastos planejados para este mês:"}</h4>
     <div style="font-size:.88rem;color:#64748b">${sobra > 0 ? "Dos <b style='color:#0f172a'>" + brl(sobra) + "</b> que sobraram das contas:" : "Neste mês as contas já passam do dinheiro que você tem."}</div>
@@ -5246,7 +5251,7 @@ function objSalvar() {
 }
 Object.assign(window, { jtAbrir, jtFechar, jtSalvar, jtAuto, plAbrir, plFechar, plSalvar, plComoPagar, plSetForma, plSetCartao, plCorrigirDatas, plSemana, objEditar, objFechar, objSalvar });
 // ===== Atualização automática =====
-const APP_VER = "2026-12-18-134";
+const APP_VER = "2026-12-20-136";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
