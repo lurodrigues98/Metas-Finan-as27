@@ -590,6 +590,16 @@ body{background:#c7ccff}
         <p style="font-size:.84rem;color:#475569;margin:4px 0 0">Tudo o que você já separou: a reserva inicial mais o que guardou mês a mês. Exemplo: R$ 1.000 de reserva + 3 meses guardando R$ 300 = R$ 1.900.</p>
       </div>
 
+      <div class="card" id="cardSomaGuardar">
+        <h2>💰 Guardar primeiro: soma do mês</h2>
+        <div id="somaGuardarBox"></div>
+      </div>
+
+      <div class="card" id="cardDesafio">
+        <h2>🎯 Desafio de guardar</h2>
+        <div id="desafioBox"></div>
+      </div>
+
       <div class="card">
         <h2>Meu plano para 1 ano</h2>
         <p style="font-size:.84rem;color:#475569;margin:-4px 0 10px">Quanto você quer ter guardado no total depois de 12 meses. Exemplo: juntar R$ 6.000 começando em janeiro. O app mostra se você está no ritmo.</p>
@@ -4646,6 +4656,73 @@ html.escuro header,html.escuro img,html.escuro .logo,html.escuro video{filter:in
 // ---- Ligações com o app ----
 const _render1 = render;
 render = function () { aplicarCatsExtra(); _render1(); renderCatsExtra(); alertaOrc(); projecao(); graficos(); renderObjetivos(); };
+// ===== v137: soma do Guardar primeiro + Desafio de guardar =====
+function somaGuardarRender() {
+  const el = $("somaGuardarBox"); if (!el) return;
+  const fx = (db.meses[mesAtual] && db.meses[mesAtual].fixos) || [];
+  const idx = fx.map((f, i) => f.guarda ? i : -1).filter(i => i >= 0);
+  if (!idx.length) { el.innerHTML = '<p style="font-size:.86rem;color:#475569;margin:0">Quando você cadastrar uma conta fixa do tipo “Guardar”, a soma aparece aqui.</p>'; return; }
+  const tot = idx.reduce((a, i) => a + num(fx[i].valor), 0), feito = idx.filter(i => fx[i].pago).reduce((a, i) => a + num(fx[i].valor), 0);
+  let futuro = 0, ult = "";
+  Object.keys(db.meses).sort().filter(m => m >= mesAtual && m <= "2027-12").forEach(m => { (db.meses[m].fixos || []).forEach(f => { if (f.guarda) { futuro += num(f.valor); ult = m; } }); });
+  const rows = idx.map(i => { const f = fx[i], ok = f.pago; return `<div class="row" style="align-items:center;gap:8px;margin-bottom:6px"><div style="flex:1;min-width:0"><b>${esc(f.nome)}</b><br><small style="color:#64748b">${brl(num(f.valor))}</small></div><button type="button" onclick="guardeiBtn(${i})" style="width:auto;padding:8px 12px;font-size:.85rem;${ok ? "background:#16a34a;color:#fff" : "background:#eef2ff;color:#334155;border:2px solid #c7d2fe"}">${ok ? "✓ Guardei" : "Dar ok"}</button><button type="button" class="sec" onclick="abrirEdFixo(${i});setTab('fixos')" style="width:auto;padding:8px 10px" title="Alterar valor">✏️</button></div>`; }).join("");
+  el.innerHTML = `<p style="font-size:.84rem;color:#475569;margin:-4px 0 8px">Soma do que você colocou para guardar neste mês. Se conseguiu guardar, toque em “Dar ok”. Para mudar o valor, toque no ✏️.</p>${rows}
+  <div class="tot" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>Planejado no mês</span><b>${brl(tot)}</b></div>
+  <p style="margin:8px 0 0;font-size:.9rem">✅ Já guardei: <b>${brl(feito)}</b> · Falta: <b>${brl(Math.max(0, tot - feito))}</b></p>
+  ${ult ? `<p style="margin:6px 0 0;font-size:.86rem;color:#475569">Se guardar tudo até ${ult.slice(5, 7)}/${ult.slice(0, 4)}: <b style="color:#0f172a">${brl(futuro)}</b>. Conta só o que está cadastrado nas contas fixas, sem rendimento.</p>` : ""}`;
+}
+const DES_CORES = ["#4f46e5", "#ec4899", "#16a34a", "#f59e0b", "#0ea5e9", "#ef4444"];
+function desValores(d) {
+  if (d.modo === "sem") { const k = Math.max(1, Math.ceil(num(d.alvo) / 1378)); return Array.from({ length: 52 }, (_, i) => (i + 1) * k); }
+  let n = 1; while (n * (n + 1) / 2 < num(d.alvo)) n++;
+  return Array.from({ length: n }, (_, i) => i + 1);
+}
+function desenhaDesafio() {
+  const el = $("desafioBox"); if (!el) return;
+  const d = db.desafio;
+  if (!d) {
+    el.innerHTML = `<p style="font-size:.84rem;color:#475569;margin:-4px 0 8px">Quanto você quer juntar no ano? O app monta um calendário: cada quadrado é um valor, e você pinta quando guardar.</p>
+    <label>Quanto quero juntar no ano (R$)</label><input type="number" inputmode="decimal" id="desAlvo" placeholder="Ex.: 15000">
+    <label>Qual desafio?</label><select id="desModo"><option value="num">Números (1, 2, 3… cada um é um valor)</option><option value="sem">52 semanas (um valor por semana)</option></select>
+    <label>Em qual conta vai guardar? (opcional)</label><input type="text" id="desConta" placeholder="Ex.: Caixinha Nubank">
+    <button type="button" onclick="desCriar()">Começar o desafio</button>`; return;
+  }
+  const v = desValores(d), feitos = new Set(d.feitos || []);
+  const soma = v.reduce((a, x) => a + x, 0), ok = v.reduce((a, x, i) => a + (feitos.has(i) ? x : 0), 0);
+  const cor = d.cor || DES_CORES[0], semana = d.modo === "sem";
+  el.innerHTML = `<p style="font-size:.84rem;color:#475569;margin:-4px 0 6px">${semana ? "Semana 1 a 52" : "Números de 1 a " + v.length}. Toque num quadrado e guarde esse valor. Ele fica pintado. Toque de novo para desmarcar.</p>
+  <div style="display:flex;gap:8px;margin:6px 0">${DES_CORES.map(c => `<button type="button" onclick="desCor('${c}')" aria-label="cor" style="width:30px;height:30px;padding:0;border-radius:50%;background:${c};border:3px solid ${c === cor ? "#0f172a" : "#fff"};box-shadow:0 0 0 1.5px #cbd5e1"></button>`).join("")}</div>
+  <div style="display:grid;grid-template-columns:repeat(${semana ? 7 : 10},1fr);gap:3px;margin-top:8px">${v.map((x, i) => `<button type="button" onclick="desMarca(${i})" style="padding:6px 0;font-size:${semana ? ".66rem" : ".68rem"};font-weight:700;border-radius:5px;border:1.3px solid ${feitos.has(i) ? cor : "#a5b4fc"};background:${feitos.has(i) ? cor : "#fff"};color:${feitos.has(i) ? "#fff" : "#1e1b4b"}">${x}</button>`).join("")}</div>
+  <div class="tot" style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px"><span>Guardado</span><b>${brl(ok)}</b></div>
+  <div class="bar" style="margin-top:6px"><div style="width:${soma ? Math.min(100, ok / soma * 100) : 0}%;background:${cor}"></div></div>
+  <p style="font-size:.84rem;color:#475569;margin:6px 0 0">Meta do desafio: ${brl(soma)} · faltam ${v.length - feitos.size} quadrados${d.conta ? " · conta: " + esc(d.conta) : ""}</p>
+  <label style="display:flex;align-items:center;gap:8px;margin-top:8px;font-weight:600"><input type="checkbox" style="width:auto" ${d.semLembrete ? "" : "checked"} onchange="desLembrete(this.checked)">Me lembrar ao abrir o app</label>
+  <button type="button" class="sec" onclick="desApagar()">Apagar o desafio</button>`;
+}
+function desCriar() {
+  const alvo = num($("desAlvo").value); if (alvo < 10) { aviso("Digite quanto quer juntar no ano."); return; }
+  db.desafio = { alvo, modo: $("desModo").value, conta: $("desConta").value.trim().slice(0, 40), cor: DES_CORES[0], feitos: [], lembrete: isoLocal(new Date()) };
+  salvarDados(); render();
+}
+function desMarca(i) { const d = db.desafio; if (!d) return; const s = new Set(d.feitos || []); if (s.has(i)) s.delete(i); else s.add(i); d.feitos = [...s]; salvarDados(); render(); }
+function desCor(c) { if (db.desafio) { db.desafio.cor = c; salvarDados(); render(); } }
+function desLembrete(on) { if (db.desafio) { db.desafio.semLembrete = !on; salvarDados(); } }
+function desApagar() { if (!confirm("Apagar o desafio e os quadrados pintados?")) return; delete db.desafio; salvarDados(); render(); }
+let desPerguntou = false;
+function desPopup() {
+  const d = db.desafio; if (desPerguntou || !d || d.semLembrete) return;
+  const hoje = isoLocal(new Date()); if (d.lembrete === hoje) { desPerguntou = true; return; }
+  if (document.getElementById("tutOv") && !document.getElementById("tutOv").classList.contains("hidden") && document.getElementById("tutOv").offsetParent) return;
+  desPerguntou = true;
+  const o = document.createElement("div"); o.id = "desPop"; o.style.cssText = "position:fixed;inset:0;background:#0007;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px";
+  o.innerHTML = `<div style="background:#fff;border:3px solid #4f46e5;border-radius:22px;padding:18px;max-width:340px;width:100%"><div style="font-size:2rem">🎯</div><h2 style="margin:4px 0">Vamos guardar o dinheiro do desafio hoje?</h2><p style="font-size:.9rem;color:#475569">Escolha um quadrado do calendário e guarde esse valor${d.conta ? " na <b>" + esc(d.conta) + "</b>" : ""}.</p><button type="button" onclick="desPopFim(true)">Escolher quadrado</button><button type="button" class="sec" onclick="desPopFim(false)">Agora não</button></div>`;
+  document.body.appendChild(o);
+}
+function desPopFim(ir) { const o = $("desPop"); if (o) o.remove(); if (db.desafio) { db.desafio.lembrete = isoLocal(new Date()); salvarDados(); } if (ir) { setTab("guardado"); setTimeout(() => { const c = $("cardDesafio"); if (c) c.scrollIntoView({ behavior: "smooth" }); }, 150); } }
+Object.assign(window, { desCriar, desMarca, desCor, desLembrete, desApagar, desPopFim });
+const _render137 = render;
+render = function () { _render137(); try { somaGuardarRender(); desenhaDesafio(); desPopup(); } catch (e) { console.error(e); } };
+
 const _addGasto1 = addGasto;
 addGasto = function () {
   const antes = pctsOrc();
@@ -5251,7 +5328,7 @@ function objSalvar() {
 }
 Object.assign(window, { jtAbrir, jtFechar, jtSalvar, jtAuto, plAbrir, plFechar, plSalvar, plComoPagar, plSetForma, plSetCartao, plCorrigirDatas, plSemana, objEditar, objFechar, objSalvar });
 // ===== Atualização automática =====
-const APP_VER = "2026-12-20-136";
+const APP_VER = "2026-12-20-137";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
