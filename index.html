@@ -590,6 +590,11 @@ body{background:#c7ccff}
         <p style="font-size:.84rem;color:#475569;margin:4px 0 0">Tudo o que você já separou: a reserva inicial mais o que guardou mês a mês. Exemplo: R$ 1.000 de reserva + 3 meses guardando R$ 300 = R$ 1.900.</p>
       </div>
 
+      <div class="card" id="cardTotalFinal">
+        <h2>🏁 Se eu guardar tudo que planejei</h2>
+        <div id="totalFinalBox"></div>
+      </div>
+
       <div class="card" id="cardSomaGuardar">
         <h2>💰 Guardar primeiro: soma do mês</h2>
         <div id="somaGuardarBox"></div>
@@ -4720,8 +4725,28 @@ function desPopup() {
 }
 function desPopFim(ir) { const o = $("desPop"); if (o) o.remove(); if (db.desafio) { db.desafio.lembrete = isoLocal(new Date()); salvarDados(); } if (ir) { setTab("guardado"); setTimeout(() => { const c = $("cardDesafio"); if (c) c.scrollIntoView({ behavior: "smooth" }); }, 150); } }
 Object.assign(window, { desCriar, desMarca, desCor, desLembrete, desApagar, desPopFim });
+
+function totalFinalRender() {
+  const el = $("totalFinalBox"); if (!el) return;
+  const nomes = { reserva: ["🛟", "Reserva de emergência", "#16a34a"], casa: ["🏡", "Casa / objetivo", "#4f46e5"], ipva: ["🚗", "IPVA", "#f59e0b"], viagem: ["✈️", "Viagem", "#0ea5e9"], outro: ["🎯", "Outro objetivo", "#ec4899"] };
+  const por = {}; let plan = 0, falta = 0, ult = "";
+  Object.keys(db.meses).sort().forEach(m => (db.meses[m].fixos || []).forEach(f => {
+    if (!f.guarda) return; const v = num(f.valor), d = f.guarda.dest || "reserva";
+    por[d] = (por[d] || 0) + v; plan += v; ult = m;
+    if (m >= mesAtual && !f.pago) falta += v;
+  }));
+  if (!plan) { el.innerHTML = '<p style="font-size:.86rem;color:#475569;margin:0">Cadastre uma conta fixa do tipo “Guardar” e a soma de todos os meses aparece aqui.</p>'; return; }
+  const ja = num(db.reserva), fim = ja + falta;
+  const barras = Object.keys(por).sort((a, b) => por[b] - por[a]).map(d => { const n = nomes[d] || ["🎯", d, "#64748b"]; return `<div style="margin-top:10px"><div class="row" style="border:0;padding:0;display:flex;justify-content:space-between"><span>${n[0]} <b>${n[1]}</b></span><b>${brl(por[d])}</b></div><div class="bar" style="margin-top:3px"><div style="width:${Math.round(por[d] / plan * 100)}%;background:${n[2]}"></div></div></div>`; }).join("");
+  el.innerHTML = `<p style="font-size:.84rem;color:#475569;margin:-4px 0 6px">Soma de tudo que você colocou em “Guardar” nas contas fixas, mês a mês, até ${ult.slice(5, 7)}/${ult.slice(0, 4)}.</p>
+  <div class="tot" style="background:#eef2ff;padding:12px 14px;border-radius:14px;display:flex;justify-content:space-between;align-items:center;gap:8px"><span>Total planejado</span><b>${brl(plan)}</b></div>
+  <p style="margin:8px 0 0;font-size:.9rem">Já tenho guardado: <b>${brl(ja)}</b><br>Ainda vou guardar: <b>${brl(falta)}</b></p>
+  <div class="tot" style="margin-top:8px;background:#16a34a;color:#fff;padding:12px 14px;border-radius:14px;display:flex;justify-content:space-between;align-items:center;gap:8px"><span>No final você terá</span><b>${brl(fim)}</b></div>
+  <p style="font-weight:700;margin:12px 0 0">Para onde vai</p>${barras}
+  <p style="margin:10px 0 0;font-size:.78rem;color:#64748b">Só conta o que está nas contas fixas, sem rendimento. Se mudar um valor ou não guardar um mês, o total muda. Não é conselho financeiro.</p>`;
+}
 const _render137 = render;
-render = function () { _render137(); try { somaGuardarRender(); desenhaDesafio(); desPopup(); } catch (e) { console.error(e); } };
+render = function () { _render137(); try { totalFinalRender(); somaGuardarRender(); desenhaDesafio(); desPopup(); } catch (e) { console.error(e); } };
 
 const _addGasto1 = addGasto;
 addGasto = function () {
@@ -5328,7 +5353,7 @@ function objSalvar() {
 }
 Object.assign(window, { jtAbrir, jtFechar, jtSalvar, jtAuto, plAbrir, plFechar, plSalvar, plComoPagar, plSetForma, plSetCartao, plCorrigirDatas, plSemana, objEditar, objFechar, objSalvar });
 // ===== Atualização automática =====
-const APP_VER = "2026-12-20-137";
+const APP_VER = "2026-12-20-138";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
