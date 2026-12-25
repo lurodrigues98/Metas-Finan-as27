@@ -487,7 +487,7 @@ body{background:#c7ccff}
       </div>
 
       <div class="card">
-        <h2>Contas fixas (<span id="totalFixosLbl">R$ 0,00</span>)</h2>
+        <h2>Contas fixas · falta <span id="totalFixosLbl">R$ 0,00</span></h2>
         <p id="resumoPagos" style="font-size:.84rem;color:#475569;margin:-4px 0 10px"></p>
         <div class="row">
           <input type="text" id="fixoNome" placeholder="Nome da conta">
@@ -2285,12 +2285,12 @@ function render() {
     ? htmlSeletorVisao() + (gVisao === "dia" ? htmlGastosPorDia(gastosF) : gVisao === "cat" ? htmlGastosPorCategoria(gastosF) : _blocosCt + (_blocosCt && _resto.length ? '<div style="margin:14px 0 2px;font-weight:800;color:#334155;border-bottom:2px solid #e2e8f0;padding-bottom:4px">Pix, débito e outros</div>' : "") + htmlGastosPorCategoria(_resto))
     : '<p style="color:#64748b;font-size:.88rem;margin:0">' + (gastos.length ? "Nenhum gasto encontrado com esse filtro." : "Nenhum gasto do dia a dia lançado neste mês.") + '</p>';
 
-  document.getElementById("totalFixosLbl").textContent = brl(calc.fixos);
   const totalPago = (info.fixos || []).filter(f => f.pago).reduce((s, x) => s + Number(x.valor || 0), 0);
+  document.getElementById("totalFixosLbl").textContent = brl(Math.max(0, calc.fixos - totalPago));
   const porForma = { pix: 0, boleto: 0, credito: 0 };
   (info.fixos || []).forEach(f => { if (f.pago && porForma[f.formaPag] !== undefined) porForma[f.formaPag] += Number(f.valor || 0); });
   const det = Object.entries(porForma).filter(([, v]) => v > 0).map(([k, v]) => FORMAS_PAG[k] + " " + brl(v)).join(" · ");
-  document.getElementById("resumoPagos").textContent = "Pago: " + brl(totalPago) + (det ? " (" + det + ")" : "") + " · Falta pagar: " + brl(calc.fixos - totalPago);
+  document.getElementById("resumoPagos").textContent = "Pago: " + brl(totalPago) + (det ? " (" + det + ")" : "") + " · Total do mês: " + brl(calc.fixos);
   document.getElementById("listaFixos").innerHTML = htmlFixos(info);
 }
 
@@ -5415,7 +5415,7 @@ function objSalvar() {
 }
 Object.assign(window, { jtAbrir, jtFechar, jtSalvar, jtAuto, plAbrir, plFechar, plSalvar, plComoPagar, plSetForma, plSetCartao, plCorrigirDatas, plSemana, objEditar, objFechar, objSalvar });
 // ===== Atualização automática =====
-const APP_VER = "2026-12-22-140";
+const APP_VER = "2026-12-25-141";
 async function checarVersao() {
   try {
     const r = await fetch(location.pathname + "?chk=" + Date.now(), { cache: "no-store" });
